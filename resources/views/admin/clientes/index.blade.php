@@ -12,7 +12,7 @@
                 <div x-data x-init="$nextTick(() => $dispatch('open-modal', 'admin-clientes-import-result'))"></div>
             </div>
         @endif
-        <div class="flex justify-between items-center mb-4 gap-3">
+        <div class="flex flex-wrap justify-between items-center mb-4 gap-3">
                 <form action="{{ route('admin.clientes.index') }}" method="GET" class="flex items-center gap-2" x-on:submit="isLoading = true">
                     <input
                         type="text"
@@ -36,7 +36,7 @@
                         </a>
                     @endif
                 </form>
-                <div class="flex gap-3">
+                <div class="flex flex-wrap gap-3 text-nowrap">
                     <a
                         x-data=""
                         x-on:click.prevent="$dispatch('open-modal', 'admin-clientes-add-confirm')"
@@ -83,6 +83,7 @@
                     >
                         Números disponibles
                     </button>
+                    {{-- Botón Historial oculto
                     <a
                         :href="selected ? '{{ route('admin.clientes.historial', ['numero' => '__NUM__']) }}'.replace('__NUM__', form.numero_servicio ?? '') : '#'"
                         :class="selected ? 'btn btn-info' : 'btn btn-primary info'"
@@ -91,6 +92,7 @@
                     >
                         Historial
                     </a>
+                    --}}
                 </div>
             </div>
             <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg">
