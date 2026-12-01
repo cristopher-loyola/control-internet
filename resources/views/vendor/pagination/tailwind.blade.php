@@ -1,7 +1,7 @@
 @if ($paginator->hasPages())
     <nav role="navigation" aria-label="{{ __('Pagination Navigation') }}">
 
-        <div class="flex gap-2 items-center justify-between sm:hidden">
+        <div class="flex flex-wrap gap-2 items-center justify-between sm:hidden">
 
             @if ($paginator->onFirstPage())
                 <span class="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-600 bg-white border border-gray-300 cursor-not-allowed leading-5 rounded-md dark:text-gray-300 dark:bg-gray-700 dark:border-gray-600">
@@ -23,6 +23,10 @@
                 </span>
             @endif
 
+            {{-- Atajo para ir directo a una página (debajo de Anterior/Siguiente) --}}
+            <div class="w-full flex justify-center">
+                @include('vendor.pagination._ir-a-pagina')
+            </div>
         </div>
 
         <div class="hidden sm:flex-1 sm:flex sm:gap-2 sm:items-center sm:justify-center">
@@ -90,6 +94,11 @@
                     @endif
                 </span>
             </div>
+        </div>
+
+        {{-- Atajo para ir directo a una página (debajo de los números) --}}
+        <div class="hidden sm:flex justify-center mt-2">
+            @include('vendor.pagination._ir-a-pagina')
         </div>
     </nav>
 @endif

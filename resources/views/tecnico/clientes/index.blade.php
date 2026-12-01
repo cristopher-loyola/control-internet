@@ -181,7 +181,7 @@
                     @if($clientes->hasPages())
                         <div class="mt-6 flex flex-col items-center gap-2">
                             <div class="text-sm text-gray-600 dark:text-gray-400">
-                                Mostrando {{ $clientes->firstItem() }} a {{ $clientes->lastItem() }} de {{ $clientes->total() }} resultados
+                                Mostrando {{ $clientes->firstItem() }} a {{ $clientes->lastItem() }}
                             </div>
                             {{ $clientes->links('pagination::tailwind') }}
                         </div>
