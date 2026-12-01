@@ -2033,7 +2033,7 @@ Le recordamos que los pagos deben realizarse del día 1 al 7 de cada mes. Poster
                 this.datos = { nombre: '', mensualidad: 0 };
                 this.form.recargo = 'no';
                 this.form.pago_anterior = 0;
-                this.form.metodo = '';
+                this.form.metodo = 'Efectivo'; // al buscar un número de servicio se marca Efectivo
                 this.form.prepay = 'no';
                 this.form.otro = 'no';
                 this.otroError = '';
