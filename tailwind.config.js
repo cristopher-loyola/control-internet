@@ -3,6 +3,11 @@ import forms from '@tailwindcss/forms';
 
 /** @type {import('tailwindcss').Config} */
 export default {
+    // Siempre modo claro: las variantes dark: solo se activarían con la clase
+    // "dark" en <html>, y la app nunca la pone. Así el tema oscuro de
+    // Windows/Chrome ya no cambia los colores de la app.
+    darkMode: 'class',
+
     content: [
         './vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php',
         './storage/framework/views/*.php',
