@@ -93,7 +93,8 @@
     $reactivacionesVistaActive = request()->routeIs('admin.reactivaciones.*');
     $usuariosRoute = $role === 'admin' ? route('admin.usuarios.index') : null;
     $usuariosActive = request()->routeIs('admin.usuarios.*');
-    $whatsappRoute = $role === 'admin' ? route('admin.whatsapp.index') : null;
+    // Enlace de WhatsApp oculto del navbar (la página sigue disponible en /admin/whatsapp)
+    $whatsappRoute = null;
     $whatsappActive = request()->routeIs('admin.whatsapp.*');
     $cortesRoute = $role === 'admin' ? route('admin.dashboard.corte') : null;
     $cortesActive = request()->routeIs('admin.dashboard.corte');
