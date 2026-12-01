@@ -27,10 +27,26 @@
                         <option value="foi" {{ request('tec') === 'foi' ? 'selected' : '' }}>FOI (4800–5400, 5500–5999)</option>
                         <option value="fod" {{ request('tec') === 'fod' ? 'selected' : '' }}>FOD (5401–5499, 6000–{{ $fodMax ?? 7414 }})</option>
                     </select>
+                    {{-- Filtro por dirección (domicilio, comunidad o zona), con sugerencias de lo ya capturado --}}
+                    <input
+                        type="text"
+                        name="dir"
+                        value="{{ request('dir') }}"
+                        list="admin-clientes-direcciones"
+                        autocomplete="off"
+                        placeholder="Dirección, comunidad o zona..."
+                        title="Ej. Pozo Hondo: muestra todos los clientes con esa dirección"
+                        class="form-input rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm py-1 w-64"
+                    >
+                    <datalist id="admin-clientes-direcciones">
+                        @foreach(($direcciones ?? []) as $direccion)
+                            <option value="{{ $direccion }}"></option>
+                        @endforeach
+                    </datalist>
                     <button type="submit" class="btn btn-primary btn-sm">
                         Buscar
                     </button>
-                    @if(request('q') || request('tec'))
+                    @if(request('q') || request('tec') || request('dir'))
                         <a href="{{ route('admin.clientes.index') }}" class="btn btn-secondary btn-sm" style="text-decoration: none;">
                             Limpiar
                         </a>
