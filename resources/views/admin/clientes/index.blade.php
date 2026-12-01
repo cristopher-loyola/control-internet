@@ -139,7 +139,7 @@
                                 <col style="width:8%" hidden>
                                 <col style="width:8%" hidden>
                                 <col style="width:10%">
-                                <col style="width:10%">
+                                <col style="width:10%" hidden>
                                 <col style="width:6%">
                             </colgroup>
                             <thead class="bg-gray-50 dark:bg-gray-700/40">
@@ -151,7 +151,7 @@
                                     <th hidden class="h-10 px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Tecnología</th>
                                     <th hidden class="h-10 px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Megas</th>
                                     <th class="h-10 px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Paquete</th>
-                                    <th class="h-10 px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider w-36 sm:w-40">Estatus</th>
+                                    <th hidden class="h-10 px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider w-36 sm:w-40">Estatus</th>
                                     <th class="h-10 px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Acciones</th>
                                 </tr>
                             </thead>
@@ -165,7 +165,7 @@
                                     <td hidden class="h-10 px-4 py-2 align-middle"><div class="skel h-4 w-12"></div></td>
                                     <td hidden class="h-10 px-4 py-2 align-middle"><div class="skel h-4 w-10"></div></td>
                                     <td class="h-10 px-4 py-2 align-middle"><div class="skel h-4 w-16"></div></td>
-                                    <td class="h-10 px-2 py-2 align-middle"><div class="skel h-6 w-24"></div></td>
+                                    <td hidden class="h-10 px-2 py-2 align-middle"><div class="skel h-6 w-24"></div></td>
                                     <td class="h-10 px-4 py-2 text-center align-middle"><div class="skel h-7 w-16 inline-block"></div></td>
                                 </tr>
                                 @endforeach
@@ -218,7 +218,7 @@
                                                 —
                                             @endif
                                         </td>
-                                        <td class="h-10 px-2 py-2 whitespace-normal text-sm align-middle">
+                                        <td hidden class="h-10 px-2 py-2 whitespace-normal text-sm align-middle">
                                             <div class="flex flex-col leading-tight">
                                                 <span class="text-[10px] font-semibold text-gray-500 dark:text-gray-400 tracking-wide uppercase">ESTATUS</span>
                                                 <span class="mt-0.5 inline-flex items-center px-2 py-0.5 rounded bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200">
