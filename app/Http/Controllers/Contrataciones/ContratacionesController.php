@@ -65,7 +65,11 @@ class ContratacionesController extends Controller
         }
 
         $clientes = $query->orderBy('numero_servicio', 'asc')->get();
-        return view('contrataciones.clientes.index', compact('clientes', 'q', 'tec', 'fodMax'));
+
+        // Sugerencias para el campo Dirección al registrar un cliente
+        $direcciones = Usuario::sugerenciasDireccion();
+
+        return view('contrataciones.clientes.index', compact('clientes', 'q', 'tec', 'fodMax', 'direcciones'));
     }
 
     public function clientesStore(Request $request)

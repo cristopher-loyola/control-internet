@@ -316,9 +316,11 @@
                     <x-text-input id="nombre_cliente" name="nombre_cliente" type="text" class="mt-1 block w-full" :value="old('nombre_cliente')" required />
                     <x-input-error :messages="$errors->clienteCreate->get('nombre_cliente')" class="mt-2" />
                 </div>
-                <div class="sm:col-span-2" hidden>
+                {{-- Dirección (colonia, comunidad o zona). Sugiere las ya capturadas para escribirlas igual. --}}
+                <div class="sm:col-span-2">
                     <x-input-label for="domicilio" value="Dirección" />
-                    <x-text-input id="domicilio" name="domicilio" type="text" class="mt-1 block w-full" :value="old('domicilio')" />
+                    <x-text-input id="domicilio" name="domicilio" type="text" class="mt-1 block w-full" :value="old('domicilio')"
+                        list="pagos-clientes-direcciones" autocomplete="off" placeholder="Ej. Pozo Hondo" />
                     <x-input-error :messages="$errors->clienteCreate->get('domicilio')" class="mt-2" />
                 </div>
                 <input type="hidden" id="comunidad" name="comunidad" :value="old('comunidad')" />
