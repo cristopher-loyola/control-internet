@@ -311,10 +311,17 @@
                             </tbody>
                         </table>
                     </div>
-                    @if($clientes->hasPages())
+                    @php
+                        $hayFiltro = request()->filled('q') || request()->filled('tec') || request()->filled('dir');
+                    @endphp
+                    @if($clientes->hasPages() || ($hayFiltro && $clientes->total() > 0))
                         <div class="mt-6 flex flex-col items-center gap-2">
                             <div class="text-sm text-gray-600 dark:text-gray-400">
                                 Mostrando {{ $clientes->firstItem() }} a {{ $clientes->lastItem() }}
+                                {{-- Con búsqueda o filtro activo se muestra el total encontrado --}}
+                                @if($hayFiltro)
+                                    de {{ number_format($clientes->total()) }} {{ $clientes->total() === 1 ? 'resultado' : 'resultados' }}
+                                @endif
                             </div>
                             {{ $clientes->links('pagination::tailwind') }}
                         </div>
