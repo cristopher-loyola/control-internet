@@ -93,8 +93,15 @@ class TecnicoController extends Controller
                     $sub->where('tecnologia', $tec);
                 });
             })
+            // Filtro por dirección (domicilio, comunidad o zona)
+            ->filtroDireccion($request->query('dir'))
             ->orderBy('numero_servicio', 'asc')
-            ->paginate(50);
+            ->paginate(50)
+            // Los números de página conservan la búsqueda y los filtros
+            ->withQueryString();
+
+        // Sugerencias para el filtro de dirección
+        $direcciones = Usuario::sugerenciasDireccion();
 
         foreach ($clientes as $c) {
             $adeudo = $morosidadService->calcularAdeudoUsuario((string) $c->numero_servicio);
@@ -102,7 +109,7 @@ class TecnicoController extends Controller
             $c->pago_label = $this->pagoLabel($adeudo);
         }
 
-        return view('tecnico.clientes.index', compact('clientes'));
+        return view('tecnico.clientes.index', compact('clientes', 'direcciones'));
     }
 
     public function clientesShow(int $id)

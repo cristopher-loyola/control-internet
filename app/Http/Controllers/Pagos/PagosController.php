@@ -47,6 +47,7 @@ class PagosController extends Controller
     public function clientes(Request $request)
     {
         $q = trim((string) $request->query('q', ''));
+        $dir = trim((string) $request->query('dir', ''));
         $clientes = \App\Models\Usuario::with(['estado', 'estatusServicio'])
             ->when($q !== '', function ($query) use ($q) {
                 $query->where(function ($sq) use ($q) {
@@ -55,9 +56,14 @@ class PagosController extends Controller
                         ->orWhere('telefono', 'like', "%{$q}%");
                 });
             })
+            // Filtro por dirección (domicilio, comunidad o zona)
+            ->filtroDireccion($dir)
             ->orderBy('numero_servicio', 'asc')
             ->paginate(50)
             ->appends($request->query());
+
+        // Sugerencias para el filtro de dirección
+        $direcciones = \App\Models\Usuario::sugerenciasDireccion();
 
         // Lógica de cambio automático a "Pendiente de pago" después del día 7
         $hoy = now();
@@ -78,7 +84,7 @@ class PagosController extends Controller
             }
         }
 
-        return view('pagos.clientes.index', compact('clientes'));
+        return view('pagos.clientes.index', compact('clientes', 'direcciones'));
     }
 
     public function clientesEditStore(Request $request)

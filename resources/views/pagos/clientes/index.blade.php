@@ -22,8 +22,18 @@
                         <option value="foi" {{ request('tec') === 'foi' ? 'selected' : '' }}>FOI (4800–5999)</option>
                         <option value="fod" {{ request('tec') === 'fod' ? 'selected' : '' }}>FOD (6000+)</option>
                     </select>
+                    {{-- Filtro por dirección (domicilio, comunidad o zona), con sugerencias de lo ya capturado --}}
+                    <input type="text" name="dir" value="{{ request('dir') }}" list="pagos-clientes-direcciones" autocomplete="off"
+                        placeholder="Dirección, comunidad o zona..."
+                        title="Ej. Pozo Hondo: muestra todos los clientes con esa dirección"
+                        class="form-input rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm py-1 w-64">
+                    <datalist id="pagos-clientes-direcciones">
+                        @foreach(($direcciones ?? []) as $direccion)
+                            <option value="{{ $direccion }}"></option>
+                        @endforeach
+                    </datalist>
                     <button type="submit" class="btn btn-primary btn-sm">Buscar</button>
-                    @if(request('q') || request('tec'))
+                    @if(request('q') || request('tec') || request('dir'))
                         <a href="{{ route('pagos.clientes.index') }}" class="btn btn-secondary btn-sm" style="text-decoration: none;">Limpiar</a>
                     @endif
                 </form>
@@ -132,10 +142,17 @@
                             </tbody>
                         </table>
                     </div>
-                    @if($clientes->hasPages())
+                    @php
+                        $hayFiltro = request()->filled('q') || request()->filled('tec') || request()->filled('dir');
+                    @endphp
+                    @if($clientes->hasPages() || ($hayFiltro && $clientes->total() > 0))
                         <div class="mt-6 flex flex-col items-center gap-2">
                             <div class="text-sm text-gray-600 dark:text-gray-400">
                                 Mostrando {{ $clientes->firstItem() }} a {{ $clientes->lastItem() }}
+                                {{-- Con búsqueda o filtro activo se muestra el total encontrado --}}
+                                @if($hayFiltro)
+                                    de {{ number_format($clientes->total()) }} {{ $clientes->total() === 1 ? 'resultado' : 'resultados' }}
+                                @endif
                             </div>
                             {{ $clientes->links('pagination::tailwind') }}
                         </div>

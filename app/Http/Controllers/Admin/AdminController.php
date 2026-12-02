@@ -829,16 +829,8 @@ class AdminController extends Controller
         $query = Usuario::with(['estado', 'estatusServicio']);
         $fodMax = (int) (Usuario::max('numero_servicio') ?? 7414);
 
-        // Filtro por dirección: busca el texto en domicilio, comunidad o zona
-        // (ej. "Pozo Hondo"). No distingue mayúsculas ni acentos.
-        if ($dir !== '') {
-            $like = '%' . addcslashes($dir, '%_\\') . '%';
-            $query->where(function ($sub) use ($like) {
-                $sub->where('domicilio', 'like', $like)
-                    ->orWhere('comunidad', 'like', $like)
-                    ->orWhere('zona', 'like', $like);
-            });
-        }
+        // Filtro por dirección (domicilio, comunidad o zona), ver Usuario::scopeFiltroDireccion
+        $query->filtroDireccion($dir);
 
         if ($q !== '') {
             $query->where(function ($sub) use ($q) {
@@ -884,26 +876,8 @@ class AdminController extends Controller
         // withQueryString: los números de página conservan la búsqueda y los filtros
         $clientes = $query->orderBy('numero_servicio', 'asc')->paginate(50)->withQueryString();
 
-        // Sugerencias para el filtro de dirección: los valores ya capturados
-        // en domicilio, comunidad y zona (los más usados primero).
-        $conteoDirecciones = [];
-        foreach (['domicilio', 'comunidad', 'zona'] as $columna) {
-            $filas = Usuario::query()
-                ->whereNotNull($columna)
-                ->selectRaw("TRIM({$columna}) AS valor, COUNT(*) AS n")
-                ->groupByRaw("TRIM({$columna})")
-                ->toBase()
-                ->get();
-            foreach ($filas as $fila) {
-                $valor = (string) $fila->valor;
-                if ($valor === '' || $valor === '-' || $valor === '—') {
-                    continue;
-                }
-                $conteoDirecciones[$valor] = ($conteoDirecciones[$valor] ?? 0) + (int) $fila->n;
-            }
-        }
-        arsort($conteoDirecciones);
-        $direcciones = array_slice(array_keys($conteoDirecciones), 0, 300);
+        // Sugerencias para el filtro de dirección (lo ya capturado, lo más usado primero)
+        $direcciones = Usuario::sugerenciasDireccion();
 
         // Lógica de cambio automático a "Pendiente de pago" después del día 7
         $hoy = now();
