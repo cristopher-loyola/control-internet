@@ -26,6 +26,25 @@
                 estado_id: row.estado_id ?? '',
                 estatus_servicio_id: row.estatus_servicio_id ?? '',
             };
+        },
+        // Tarjeta Editar (el técnico solo cambia IP y MAC)
+        editar: @js($errors->clienteEdit->isNotEmpty()
+            ? ['id' => old('id'), 'numero_servicio' => old('ref_numero', ''), 'nombre_cliente' => old('ref_nombre', ''), 'telefono' => old('ref_telefono', ''), 'ip' => old('ip', ''), 'mac' => old('mac', '')]
+            : ['id' => null, 'numero_servicio' => '', 'nombre_cliente' => '', 'telefono' => '', 'ip' => '', 'mac' => '']),
+        abrirEditar(row) {
+            this.editar = {
+                id: row.id,
+                numero_servicio: row.numero_servicio ?? '',
+                nombre_cliente: row.nombre_cliente ?? '',
+                telefono: row.telefono ?? '',
+                ip: row.ip ?? '',
+                mac: row.mac ?? '',
+            };
+            this.$dispatch('open-modal', 'tecnico-clientes-editar');
+        },
+        formatearMac(valor) {
+            const limpio = String(valor || '').replace(/[^0-9a-fA-F]/g, '').slice(0, 12);
+            return limpio.match(/.{1,2}/g)?.join(':') || limpio;
         }
     }">
         @if (session('status') === 'cliente-actualizado')
@@ -59,8 +78,10 @@
                 </form>
 
                 <div class="flex gap-3">
+                    {{-- Botones "Buscar historial" e "Historial" ocultos para el técnico
                     <button type="button" class="btn btn-primary" x-data x-on:click.prevent="$dispatch('open-modal', 'tecnico-clientes-historial-buscar')">Buscar historial</button>
                     <a :href="selected ? '{{ route('tecnico.clientes.historial', ['numero' => '__NUM__']) }}'.replace('__NUM__', form.numero_servicio ?? '') : '#'" :class="selected ? 'btn btn-info' : 'btn btn-secondary opacity-50'" :aria-disabled="!selected">Historial</a>
+                    --}}
                 </div>
             </div>
 
@@ -115,16 +136,13 @@
                                 </div>
                                 <div class="grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-gray-600 dark:text-gray-300 mb-3">
                                     <div><span class="text-gray-400">Tel:</span> {{ $c->telefono ?? '—' }}</div>
-                                    <div><span class="text-gray-400">Tec:</span> {{ $c->tecnologia ? strtoupper($c->tecnologia) : '—' }}</div>
-                                    <div><span class="text-gray-400">Megas:</span> {{ $c->megas ?? '—' }}</div>
                                     <div><span class="text-gray-400">Paquete:</span> {{ $c->tarifa ? '$' . number_format((float) $c->tarifa, 2) : '—' }}</div>
+                                    <div class="col-span-2"><span class="text-gray-400">MAC:</span> <span class="font-mono">{{ $c->mac ?: '—' }}</span></div>
                                     <div class="col-span-2"><span class="text-gray-400">Dirección:</span> {{ $c->domicilio ?? '—' }}</div>
                                 </div>
-                                <div class="flex items-center justify-between">
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded bg-gray-100 text-xs">
-                                        {{ optional($c->estatusServicio)->nombre ?? '—' }}/{{ optional($c->estado)->nombre ?? '—' }}
-                                    </span>
-                                    <a href="{{ route('tecnico.clientes.show', $c->id) }}" class="btn btn-warning btn-sm" x-on:click.stop>Ver</a>
+                                <div class="flex items-center justify-end">
+                                    <button type="button" class="btn btn-success btn-sm"
+                                        x-on:click.stop="abrirEditar(@js(['id' => $c->id, 'numero_servicio' => $c->numero_servicio, 'nombre_cliente' => $c->nombre_cliente, 'telefono' => $c->telefono, 'ip' => $c->ip, 'mac' => $c->mac]))">Editar</button>
                                 </div>
                             </div>
                         @empty
@@ -141,16 +159,14 @@
                                     <th class="h-10 px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Nombre</th>
                                     <th class="h-10 px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Dirección</th>
                                     <th class="h-10 px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Teléfono</th>
-                                    <th class="h-10 px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Tecnología</th>
-                                    <th class="h-10 px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Megas</th>
+                                    <th class="h-10 px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">MAC</th>
                                     <th class="h-10 px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Paquete</th>
-                                    <th class="h-10 px-2 py-2 text-left text-xs font-medium text-gray-500 uppercase">Estatus</th>
-                                    <th class="h-10 px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Ver</th>
+                                    <th class="h-10 px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Editar</th>
                                 </tr>
                             </thead>
                             <tbody x-show="isLoading" class="bg-white dark:bg-gray-800 divide-y divide-gray-200" x-cloak>
                                 @foreach(range(1,8) as $i)
-                                <tr>@foreach(range(1,9) as $j)<td class="h-10 px-4 py-2"><div class="skel h-4 w-full"></div></td>@endforeach</tr>
+                                <tr>@foreach(range(1,7) as $j)<td class="h-10 px-4 py-2"><div class="skel h-4 w-full"></div></td>@endforeach</tr>
                                 @endforeach
                             </tbody>
                             <tbody x-show="!isLoading" class="bg-white dark:bg-gray-800 divide-y divide-gray-200">
@@ -170,20 +186,15 @@
                                         </td>
                                         <td class="h-10 px-4 py-2 whitespace-nowrap text-sm">{{ $c->domicilio ?? '—' }}</td>
                                         <td class="h-10 px-4 py-2 whitespace-nowrap text-sm">{{ $c->telefono ?? '—' }}</td>
-                                        <td class="h-10 px-4 py-2 whitespace-nowrap text-sm">{{ $c->tecnologia ? strtoupper($c->tecnologia) : '—' }}</td>
-                                        <td class="h-10 px-4 py-2 whitespace-nowrap text-sm">{{ $c->megas ?? '—' }}</td>
+                                        <td class="h-10 px-4 py-2 whitespace-nowrap text-sm font-mono">{{ $c->mac ?: '—' }}</td>
                                         <td class="h-10 px-4 py-2 whitespace-nowrap text-sm">{{ $c->tarifa ? '$' . number_format((float) $c->tarifa, 2) : '—' }}</td>
-                                        <td class="h-10 px-2 py-2 text-sm">
-                                            <span class="inline-flex items-center px-2 py-0.5 rounded bg-gray-100 text-xs">
-                                                {{ optional($c->estatusServicio)->nombre ?? '—' }}/{{ optional($c->estado)->nombre ?? '—' }}
-                                            </span>
-                                        </td>
                                         <td class="h-10 px-4 py-2 whitespace-nowrap text-sm text-center">
-                                            <a href="{{ route('tecnico.clientes.show', $c->id) }}" class="btn btn-warning btn-sm" x-on:click.stop>Ver</a>
+                                            <button type="button" class="btn btn-success btn-sm"
+                                                x-on:click.stop="abrirEditar(@js(['id' => $c->id, 'numero_servicio' => $c->numero_servicio, 'nombre_cliente' => $c->nombre_cliente, 'telefono' => $c->telefono, 'ip' => $c->ip, 'mac' => $c->mac]))">Editar</button>
                                         </td>
                                     </tr>
                                 @empty
-                                    <tr><td colspan="9" class="px-4 py-6 text-center text-sm text-gray-500">No hay clientes.</td></tr>
+                                    <tr><td colspan="7" class="px-4 py-6 text-center text-sm text-gray-500">No hay clientes.</td></tr>
                                 @endforelse
                             </tbody>
                         </table>
@@ -205,6 +216,55 @@
                     @endif
             </div>
         </div>
+
+        {{-- Modal Editar: el técnico solo puede cambiar IP y MAC --}}
+        <x-modal name="tecnico-clientes-editar" :show="$errors->clienteEdit->isNotEmpty()" maxWidth="lg" focusable>
+            <form method="POST" action="{{ route('tecnico.clientes.edit') }}" class="p-6">
+                @csrf
+                <input type="hidden" name="id" :value="editar.id">
+                {{-- Solo para volver a mostrar número y nombre si hubiera un error; el servidor los ignora --}}
+                <input type="hidden" name="ref_numero" :value="editar.numero_servicio">
+                <input type="hidden" name="ref_nombre" :value="editar.nombre_cliente">
+                <input type="hidden" name="ref_telefono" :value="editar.telefono">
+
+                <h3 class="text-lg font-medium text-gray-900 dark:text-gray-100 mb-1">Editar cliente</h3>
+                <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">Solo puedes actualizar la IP y la MAC del cliente.</p>
+                @if ($errors->clienteEdit->any())
+                    <div class="mt-3 mb-4 p-3 rounded bg-red-600 text-white text-sm">{{ $errors->clienteEdit->first() }}</div>
+                @endif
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <x-input-label value="Número de Cliente" />
+                        <p class="mt-1 text-sm font-semibold text-gray-900 dark:text-gray-100" x-text="editar.numero_servicio"></p>
+                    </div>
+                    <div>
+                        <x-input-label value="Nombre" />
+                        <p class="mt-1 text-sm font-semibold text-gray-900 dark:text-gray-100" x-text="editar.nombre_cliente"></p>
+                    </div>
+                    {{-- Teléfono: solo lectura, igual que número y nombre (no se envía al guardar) --}}
+                    <div class="sm:col-span-2">
+                        <x-input-label value="Número Telefónico" />
+                        <p class="mt-1 text-sm font-semibold text-gray-900 dark:text-gray-100" x-text="editar.telefono || '—'"></p>
+                    </div>
+                    <div>
+                        <x-input-label for="lista_edit_ip" value="IP" />
+                        <x-text-input id="lista_edit_ip" name="ip" type="text" class="mt-1 block w-full" x-model="editar.ip" />
+                    </div>
+                    <div>
+                        <x-input-label for="lista_edit_mac" value="MAC" />
+                        <x-text-input id="lista_edit_mac" name="mac" type="text" class="mt-1 block w-full" maxlength="17" placeholder="AA:BB:CC:DD:EE:FF"
+                            x-bind:value="editar.mac"
+                            x-on:input="editar.mac = formatearMac($event.target.value); $event.target.value = editar.mac" />
+                    </div>
+                </div>
+
+                <div class="mt-6 flex justify-end gap-2">
+                    <x-secondary-button x-on:click="$dispatch('close')">Cancelar</x-secondary-button>
+                    <button type="submit" class="btn btn-success">Guardar cambios</button>
+                </div>
+            </form>
+        </x-modal>
 
         {{-- Modal Buscar Historial --}}
         <x-modal name="tecnico-clientes-historial-buscar" maxWidth="sm" focusable>

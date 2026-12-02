@@ -147,24 +147,16 @@ class TecnicoController extends Controller
         return redirect()->route('tecnico.clientes.historial', $cliente->numero_servicio);
     }
 
+    /**
+     * El técnico solo puede editar la IP y la MAC del cliente.
+     * Cualquier otro campo que llegue en la petición se ignora.
+     */
     public function clientesEdit(Request $request)
     {
         $request->validate([
             'id' => ['required', 'exists:usuarios,id'],
-            'numero_servicio' => ['required', 'string'],
-            'nombre_cliente' => ['required', 'string'],
-            'domicilio' => ['nullable', 'string'],
-            'telefono' => ['nullable', 'string'],
-            'zona' => ['nullable', 'string'],
-            'ip' => ['nullable', 'string'],
-            'mac' => ['nullable', 'string'],
-            'uso' => ['nullable', 'string'],
-            'tecnologia' => ['nullable', 'string'],
-            'dispositivo' => ['nullable', 'string'],
-            'megas' => ['nullable', 'integer'],
-            'tarifa' => ['nullable', 'numeric'],
-            'estado_id' => ['nullable', 'integer'],
-            'estatus_servicio_id' => ['nullable', 'integer'],
+            'ip' => ['nullable', 'string', 'max:255'],
+            'mac' => ['nullable', 'string', 'max:255'],
         ], [], [], 'clienteEdit');
 
         $cliente = Usuario::findOrFail($request->input('id'));
@@ -181,25 +173,14 @@ class TecnicoController extends Controller
             'accion' => 'Actualizado',
         ]);
 
-        // Actualizar cliente
-        $cliente->numero_servicio = $request->input('numero_servicio');
-        $cliente->nombre_cliente = $request->input('nombre_cliente');
-        $cliente->domicilio = $request->input('domicilio');
-        $cliente->telefono = $request->input('telefono');
-        $cliente->zona = $request->input('zona');
+        // Actualizar solo IP y MAC
         $cliente->ip = $request->input('ip');
         $macClean = strtoupper(preg_replace('/[^0-9A-Fa-f]/', '', (string) $request->input('mac', '')));
         $cliente->mac = $macClean !== '' ? implode(':', str_split(substr($macClean, 0, 12), 2)) : null;
-        $cliente->uso = $request->input('uso');
-        $cliente->tecnologia = $request->input('tecnologia');
-        $cliente->dispositivo = $request->input('dispositivo');
-        $cliente->megas = $request->input('megas');
-        $cliente->tarifa = $request->input('tarifa');
-        $cliente->estado_id = $request->input('estado_id');
-        $cliente->estatus_servicio_id = $request->input('estatus_servicio_id');
         $cliente->save();
 
-        return redirect()->route('tecnico.clientes.index')->with('status', 'cliente-actualizado');
+        // Regresa a donde estaba (misma página y filtros de la lista, o la ficha del cliente)
+        return back()->with('status', 'cliente-actualizado');
     }
 
     /**
