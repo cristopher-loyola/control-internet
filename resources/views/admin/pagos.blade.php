@@ -108,7 +108,7 @@
             </div>
 
             <div class="col-span-2 grid grid-cols-3 gap-3">
-                <div>
+                <div x-show="form.otro!=='cancelacion'">
                     <label class="block text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">Pago por adelantado</label>
                     <select class="form-select w-full rounded-lg border-gray-300 dark:border-gray-600 shadow-sm"
                         x-model="form.prepay" :disabled="readOnlyMode" @change="onPrepayChange()">
@@ -168,6 +168,14 @@
                 <p x-show="form.otro === 'baja_temporal' && prepayActivo" class="text-sm text-green-700 col-span-2">
                     La baja temporal iniciará el mes siguiente a <strong x-text="prepayHastaLabel"></strong>, cuando termine el adelanto. Desde entonces se contarán los meses elegidos.
                 </p>
+                <div x-show="form.otro==='cancelacion'" x-cloak>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">¿Entregó el equipo?</label>
+                    <select class="form-select w-full rounded-lg border-gray-300 dark:border-gray-600 shadow-sm"
+                        x-model="form.cancelacion_equipo" :disabled="readOnlyMode">
+                        <option value="no">No</option>
+                        <option value="si">Sí</option>
+                    </select>
+                </div>
                 <div x-show="form.otro==='cancelacion'" x-cloak class="col-span-2">
                     <label class="block text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">Motivo de cancelación</label>
                     <input type="text" maxlength="200" placeholder="Motivo..."
@@ -541,6 +549,7 @@
                                 <div>Mensualidad de Internet</div><div x-text="moneda(datos.mensualidad)"></div>
                                 <div>Otros</div><div x-text="otroLabel()"></div>
                                 <div x-show="form.otro==='cancelacion' && form.cancelacion_motivo">Motivo cancelación</div><div x-show="form.otro==='cancelacion' && form.cancelacion_motivo" x-text="form.cancelacion_motivo"></div>
+                                <div x-show="form.otro==='cancelacion' && form.cancelacion_equipo==='si'">Equipo</div><div x-show="form.otro==='cancelacion' && form.cancelacion_equipo==='si'">Se entregó equipo</div>
                                 <div>Importe</div><div x-text="moneda(bajaTemporalImporte())"></div>
                                 <div x-show="appliedDiscount > 0">Descuento</div><div x-show="appliedDiscount > 0" x-text="moneda(appliedDiscount)"></div>
                                 <div>Recargo</div><div x-text="form.recargo === 'si' ? 'SI' : 'NO'"></div>
@@ -577,6 +586,7 @@
                                 <div>Mensualidad de Internet</div><div x-text="moneda(datos.mensualidad)"></div>
                                 <div>Otros</div><div x-text="otroLabel()"></div>
                                 <div x-show="form.otro==='cancelacion' && form.cancelacion_motivo">Motivo cancelación</div><div x-show="form.otro==='cancelacion' && form.cancelacion_motivo" x-text="form.cancelacion_motivo"></div>
+                                <div x-show="form.otro==='cancelacion' && form.cancelacion_equipo==='si'">Equipo</div><div x-show="form.otro==='cancelacion' && form.cancelacion_equipo==='si'">Se entregó equipo</div>
                                 <div>Importe</div><div x-text="moneda(bajaTemporalImporte())"></div>
                                 <div x-show="appliedDiscount > 0">Descuento</div><div x-show="appliedDiscount > 0" x-text="moneda(appliedDiscount)"></div>
                                 <div>Recargo</div><div x-text="form.recargo === 'si' ? 'SI' : 'NO'"></div>
@@ -966,7 +976,7 @@
             loadingClient: false,
             recargoManual: false,
             otroError: '',
-            form:{ numero:'', recargo:getDefaultRecargo(), pago_anterior:0, metodo:'', cobro:'', prepay:'no', prepay_months:6, otro:'no', baja_temporal_months:1, cancelacion_motivo:'', cancelacion_monto:0 },
+            form:{ numero:'', recargo:getDefaultRecargo(), pago_anterior:0, metodo:'', cobro:'', prepay:'no', prepay_months:6, otro:'no', baja_temporal_months:1, cancelacion_motivo:'', cancelacion_monto:0, cancelacion_equipo:'no' },
             manualEditEnabled: false,
             manualPreviousTotal: null,
             manualTotal: 0,
@@ -1782,6 +1792,8 @@ html,body{-webkit-print-color-adjust:exact;print-color-adjust:exact;margin:0;pad
                     this.form.baja_temporal_months = 1;
                 }
 
+                if (e.target.value !== 'cancelacion') this.form.cancelacion_equipo = 'no';
+                else this.form.prepay = 'no';
                 this.inputChanged();
             },
             reanudaBaja: false,
@@ -2096,6 +2108,7 @@ html,body{-webkit-print-color-adjust:exact;print-color-adjust:exact;margin:0;pad
                                 this.form.baja_temporal_months = p.baja_temporal_months || 1;
                                 this.form.cancelacion_motivo = p.cancelacion_motivo || '';
                                 this.form.cancelacion_monto = Number(p.cancelacion_monto) || 0;
+                                this.form.cancelacion_equipo = p.cancelacion_equipo === 'si' ? 'si' : 'no';
                                 this.form.prepay = p.prepay || 'no';
                                 this.form.prepay_months = p.prepay_months || null;
                                 this.prepayNextMonth = p.prepay_next_month === true;
@@ -2152,6 +2165,7 @@ html,body{-webkit-print-color-adjust:exact;print-color-adjust:exact;margin:0;pad
                                 baja_temporal_total: this.form.otro==='baja_temporal' ? this.bajaTemporalImporte() : null,
                                 cancelacion_motivo: this.form.otro==='cancelacion' ? (this.form.cancelacion_motivo || '') : null,
                                 cancelacion_monto: this.form.otro==='cancelacion' ? (Number(this.form.cancelacion_monto) || 0) : null,
+                                cancelacion_equipo: this.form.otro==='cancelacion' ? (this.form.cancelacion_equipo || 'no') : null,
                                 manual_total_enabled: this.manualEditEnabled,
                                 manual_total_previous: this.manualEditEnabled ? this.manualPreviousTotal : null,
                                 manual_total_value: this.manualEditEnabled ? (Number(this.manualTotal) || 0) : null,
@@ -2240,6 +2254,7 @@ html,body{-webkit-print-color-adjust:exact;print-color-adjust:exact;margin:0;pad
                                 baja_temporal_total: this.form.otro==='baja_temporal' ? this.bajaTemporalImporte() : null,
                                 cancelacion_motivo: this.form.otro==='cancelacion' ? (this.form.cancelacion_motivo || '') : null,
                                 cancelacion_monto: this.form.otro==='cancelacion' ? (Number(this.form.cancelacion_monto) || 0) : null,
+                                cancelacion_equipo: this.form.otro==='cancelacion' ? (this.form.cancelacion_equipo || 'no') : null,
                                 manual_total_enabled: this.manualEditEnabled,
                                 manual_total_previous: this.manualEditEnabled ? this.manualPreviousTotal : null,
                                 manual_total_value: this.manualEditEnabled ? (Number(this.manualTotal) || 0) : null,
@@ -2306,6 +2321,7 @@ html,body{-webkit-print-color-adjust:exact;print-color-adjust:exact;margin:0;pad
                 const id = this.form.numero || '—';
                 const mes = this.mesEnCursoCompleto();
                 const otros = this.otroLabel();
+                const equipoLine = (this.form.otro === 'cancelacion' && this.form.cancelacion_equipo === 'si') ? `<div class="line"><div class="l">Equipo</div><div>Se entregó equipo</div></div>` : '';
                 const importe = this.moneda(this.bajaTemporalImporte());
                 const recargoLine = this.form.recargo === 'si' ? `<div class="line"><div class="l">Recargo</div><div>SI</div></div>` : '';
                 const totalNum = this.moneda(this.totales.total);
@@ -2352,6 +2368,7 @@ html,body{ margin:0; padding:0 }
   <div class="line"><div class="l">Nombre</div><div>${nombre}</div></div>
   <div class="line"><div class="l">Mes</div><div>${mes}</div></div>
   <div class="line"><div class="l">Otros</div><div>${otros}</div></div>
+  ${equipoLine}
   <div class="line"><div class="l">Importe</div><div>${importe}</div></div>
   ${discountLine}
   ${recargoLine}

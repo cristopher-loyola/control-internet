@@ -29,9 +29,8 @@
                             <tr>
                                 <th class="px-4 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Número</th>
                                 <th class="px-4 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Nombre</th>
-                                <th class="px-4 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">IP</th>
-                                <th class="px-4 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">MAC</th>
                                 <th class="px-4 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Estatus</th>
+                                <th class="px-4 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Entregó equipo</th>
                                 <th class="px-4 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Motivo de cancelación</th>
                                 <th class="px-4 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Actualizado</th>
                                 <th class="px-4 py-3 text-right text-xs font-bold text-gray-500 uppercase tracking-wider">Acciones</th>
@@ -43,19 +42,19 @@
                                     <td class="px-4 py-3 font-semibold text-gray-900 dark:text-white">{{ $u->numero_servicio }}</td>
                                     <td class="px-4 py-3 text-gray-800 dark:text-gray-100">{{ $u->nombre_cliente }}</td>
                                     <td class="px-4 py-3">
-                                        @if($u->ip)
-                                            <a href="http://{{ $u->ip }}" target="_blank" class="text-indigo-600 hover:text-indigo-800 hover:underline dark:text-indigo-400 dark:hover:text-indigo-300">
-                                                {{ $u->ip }}
-                                            </a>
-                                        @else
-                                            <span class="text-gray-400">-</span>
-                                        @endif
-                                    </td>
-                                    <td class="px-4 py-3 text-gray-700 dark:text-gray-200">{{ $u->mac ?? '-' }}</td>
-                                    <td class="px-4 py-3">
                                         <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200">
                                             {{ optional($u->estatusServicio)->nombre }}
                                         </span>
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        @php $equipo = $equipoPorNumero[$u->numero_servicio] ?? null; @endphp
+                                        @if($equipo === 'si')
+                                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200">Sí</span>
+                                        @elseif($equipo === 'no')
+                                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200">No</span>
+                                        @else
+                                            <span class="text-gray-400">—</span>
+                                        @endif
                                     </td>
                                     <td class="px-4 py-3 text-gray-700 dark:text-gray-300 text-xs">
                                         {{ $motivosPorNumero[$u->numero_servicio] ?? '—' }}

@@ -46,9 +46,10 @@ class DashboardController extends Controller
             ->orderBy('updated_at', 'desc')
             ->paginate(50, ['*'], 'usuarios_page');
 
-        // Obtener motivo de cancelación desde la última factura de cada usuario
+        // Obtener motivo de cancelación y si entregó equipo desde la última
+        // factura de cancelación de cada usuario
         $numeros = $usuarios->pluck('numero_servicio')->filter()->values();
-        $motivosPorNumero = \App\Models\Factura::whereIn('numero_servicio', $numeros)
+        $cancelacionPorNumero = \App\Models\Factura::whereIn('numero_servicio', $numeros)
             ->whereNotNull('payload')
             ->orderBy('created_at', 'desc')
             ->get()
@@ -56,12 +57,22 @@ class DashboardController extends Controller
             ->map(function ($facturas) {
                 foreach ($facturas as $f) {
                     $payload = is_array($f->payload) ? $f->payload : [];
-                    if (!empty($payload['cancelacion_motivo'])) {
-                        return $payload['cancelacion_motivo'];
+                    if (($payload['otro'] ?? null) === 'cancelacion' || !empty($payload['cancelacion_motivo'])) {
+                        return [
+                            'motivo' => $payload['cancelacion_motivo'] ?? null,
+                            // null = factura anterior a este campo (no se sabe)
+                            'equipo' => $payload['cancelacion_equipo'] ?? null,
+                        ];
                     }
                 }
                 return null;
             });
+        // El equipo va en su propia columna: quitar "Se entregó equipo" del motivo
+        $motivosPorNumero = $cancelacionPorNumero->map(function ($c) {
+            $m = trim(preg_replace('/^Se entregó equipo(\s*-\s*)?/iu', '', (string) ($c['motivo'] ?? '')));
+            return $m !== '' ? $m : null;
+        });
+        $equipoPorNumero = $cancelacionPorNumero->map(fn ($c) => $c['equipo'] ?? null);
 
         $estados = \App\Models\Estado::query()
             ->whereIn('id', [1, 2])
@@ -77,7 +88,7 @@ class DashboardController extends Controller
             ->orderBy('captured_at', 'desc')
             ->paginate(50, ['*'], 'historial_page');
 
-        return view('admin.usuarios_cancelados', compact('usuarios', 'estados', 'historial', 'motivosPorNumero'));
+        return view('admin.usuarios_cancelados', compact('usuarios', 'estados', 'historial', 'motivosPorNumero', 'equipoPorNumero'));
     }
 
     public function prepaySettings(Request $request)
