@@ -112,6 +112,9 @@
                         #clientes-view .btn { min-height: 2.75rem; }
                         #clientes-view table td.h-10,
                         #clientes-view table th.h-10 { height: auto; min-height: 3rem; padding-top: 0.85rem; padding-bottom: 0.85rem; }
+                        /* .px-4 de Bootstrap (1.5rem !important) pisa al de Tailwind (1rem): se deja en 1rem para que la tabla quepa en laptops (1440 px) */
+                        #clientes-view table td.h-10,
+                        #clientes-view table th.h-10 { padding-left: 1rem !important; padding-right: 1rem !important; }
 
                         /* En celular: texto de 16px en campos para que iOS no haga zoom al escribir */
                         @media (max-width: 640px) {
@@ -137,6 +140,7 @@
                                 <div class="grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-gray-600 dark:text-gray-300 mb-3">
                                     <div><span class="text-gray-400">Tel:</span> {{ $c->telefono ?? '—' }}</div>
                                     <div><span class="text-gray-400">Paquete:</span> {{ $c->tarifa ? '$' . number_format((float) $c->tarifa, 2) : '—' }}</div>
+                                    <div class="col-span-2"><span class="text-gray-400">IP:</span> <span class="font-mono">@include('tecnico.partials.ip-enlace', ['ip' => $c->ip])</span></div>
                                     <div class="col-span-2"><span class="text-gray-400">MAC:</span> <span class="font-mono">{{ $c->mac ?: '—' }}</span></div>
                                     <div class="col-span-2"><span class="text-gray-400">Dirección:</span> {{ $c->domicilio ?? '—' }}</div>
                                 </div>
@@ -159,7 +163,7 @@
                                     <th class="h-10 px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Nombre</th>
                                     <th class="h-10 px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Dirección</th>
                                     <th class="h-10 px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Teléfono</th>
-                                    <th class="h-10 px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">MAC</th>
+                                    <th class="h-10 px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">MAC / IP</th>
                                     <th class="h-10 px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Paquete</th>
                                     <th class="h-10 px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Editar</th>
                                 </tr>
@@ -179,7 +183,10 @@
                                         </td>
                                         <td class="h-10 px-4 py-2 whitespace-nowrap text-sm">{{ $c->domicilio ?? '—' }}</td>
                                         <td class="h-10 px-4 py-2 whitespace-nowrap text-sm">{{ $c->telefono ?? '—' }}</td>
-                                        <td class="h-10 px-4 py-2 whitespace-nowrap text-sm font-mono">{{ $c->mac ?: '—' }}</td>
+                                        <td class="h-10 px-4 py-2 whitespace-nowrap text-sm font-mono">
+                                            <div>{{ $c->mac ?: '—' }}</div>
+                                            <div class="text-xs text-gray-500 mt-0.5">@include('tecnico.partials.ip-enlace', ['ip' => $c->ip, 'vacio' => 'Sin IP'])</div>
+                                        </td>
                                         <td class="h-10 px-4 py-2 whitespace-nowrap text-sm">{{ $c->tarifa ? '$' . number_format((float) $c->tarifa, 2) : '—' }}</td>
                                         <td class="h-10 px-4 py-2 whitespace-nowrap text-sm text-center">
                                             <button type="button" class="btn btn-success btn-sm"
