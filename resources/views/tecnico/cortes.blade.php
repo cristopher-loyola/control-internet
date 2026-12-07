@@ -378,10 +378,6 @@
         #cortes-view .estado-corte { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; }
         #cortes-view .estado-corte.ok { color: #15803d; }
         #cortes-view .estado-corte.pendiente { color: #dc2626; }
-        #cortes-view .estado-pago { margin-top: 0.25rem; font-size: 0.75rem; color: #6b7280; font-variant-numeric: tabular-nums; white-space: nowrap; }
-        #cortes-view .estado-pago.ok { color: #15803d; }
-        #cortes-view .estado-pago .sep { margin: 0 0.375rem; color: #d1d5db; }
-        #cortes-view .estado-pago .monto { color: #b91c1c; font-weight: 600; }
 
         @media (max-width: 640px) {
             .max-w-7xl { padding-left: 0.75rem; padding-right: 0.75rem; }

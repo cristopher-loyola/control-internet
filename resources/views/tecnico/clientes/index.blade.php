@@ -129,15 +129,8 @@
                                  class="rounded-lg border border-gray-200 dark:border-gray-700 p-4 shadow-sm cursor-pointer">
                                 <div class="flex items-center justify-between mb-2">
                                     <div>
-                                        <span class="inline-flex items-center gap-2 font-semibold text-sm">
-                                            <span class="inline-block w-2 h-2 rounded-full {{ !is_null($c->fecha_contratacion) ? 'bg-emerald-600' : 'bg-gray-300' }}"></span>
-                                            {{ $c->nombre_cliente }}
-                                        </span>
-                                        <div class="mt-1">
-                                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold {{ $c->pago_al_corriente ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }}">
-                                                {{ $c->pago_label }}
-                                            </span>
-                                        </div>
+                                        <div class="font-semibold text-sm">{{ $c->nombre_cliente }}</div>
+                                        @include('tecnico.partials.estado-pago', ['u' => $c])
                                     </div>
                                     <span class="text-xs font-medium text-gray-500">#{{ $c->numero_servicio }}</span>
                                 </div>
@@ -181,15 +174,8 @@
                                     <tr x-on:click="selectRow(@js(['id' => $c->id, 'numero_servicio' => $c->numero_servicio, 'nombre_cliente' => $c->nombre_cliente, 'domicilio' => $c->domicilio, 'comunidad' => $c->comunidad, 'telefono' => $c->telefono, 'uso' => $c->uso, 'tecnologia' => $c->tecnologia, 'dispositivo' => $c->dispositivo, 'megas' => $c->megas, 'tarifa' => $c->tarifa, 'estado_id' => $c->estado_id, 'estatus_servicio_id' => $c->estatus_servicio_id]))" :class="selected === {{ $c->id }} ? 'bg-indigo-50 dark:bg-gray-700/40' : ''" class="cursor-pointer hover:bg-gray-50">
                                         <td class="h-10 px-4 py-2 whitespace-nowrap text-sm">{{ $c->numero_servicio }}</td>
                                         <td class="h-10 px-4 py-2 text-sm min-w-[15rem]">
-                                            <span class="inline-flex items-center gap-2 font-medium text-gray-900">
-                                                <span class="inline-block w-2 h-2 rounded-full flex-shrink-0 {{ !is_null($c->fecha_contratacion) ? 'bg-emerald-600' : 'bg-gray-300' }}"></span>
-                                                <span>{{ $c->nombre_cliente }}</span>
-                                            </span>
-                                            <div class="mt-1">
-                                                <span class="inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded-full text-[11px] font-semibold {{ $c->pago_al_corriente ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }}">
-                                                    {{ $c->pago_label }}
-                                                </span>
-                                            </div>
+                                            <div class="font-medium text-gray-900">{{ $c->nombre_cliente }}</div>
+                                            @include('tecnico.partials.estado-pago', ['u' => $c])
                                         </td>
                                         <td class="h-10 px-4 py-2 whitespace-nowrap text-sm">{{ $c->domicilio ?? '—' }}</td>
                                         <td class="h-10 px-4 py-2 whitespace-nowrap text-sm">{{ $c->telefono ?? '—' }}</td>

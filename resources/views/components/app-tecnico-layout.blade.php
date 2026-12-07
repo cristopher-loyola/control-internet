@@ -63,6 +63,12 @@
             }
             html.sb-preload .sb, html.sb-preload .sb * { transition: none !important; }
             @media (prefers-reduced-motion: reduce) { .sb, .sb * { transition: none !important; } }
+
+            /* Situación de pago en texto (partial tecnico.partials.estado-pago, usado en Clientes y Cortes) */
+            .estado-pago { margin-top: 0.25rem; font-size: 0.75rem; color: #6b7280; font-variant-numeric: tabular-nums; white-space: nowrap; }
+            .estado-pago.ok { color: #15803d; }
+            .estado-pago .sep { margin: 0 0.375rem; color: #d1d5db; }
+            .estado-pago .monto { color: #b91c1c; font-weight: 600; }
         </style>
     </head>
     @php
