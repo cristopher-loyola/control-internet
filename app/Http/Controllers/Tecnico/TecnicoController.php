@@ -113,7 +113,7 @@ class TecnicoController extends Controller
             'mac.required' => 'Escribe la MAC del equipo.',
             'mac.regex' => 'La MAC debe tener 12 caracteres entre 0-9 y A-F.',
             'ip.ip' => 'La IP no es válida.',
-            'coordenadas.required' => 'Marca la ubicación en el mapa.',
+            'coordenadas.required' => 'Pega las coordenadas o elígelas en el mapa.',
             'cortador_id.required' => 'Elige quién hizo la instalación.',
             'cortador_id.exists' => 'Elige quién hizo la instalación.',
         ])->validate();

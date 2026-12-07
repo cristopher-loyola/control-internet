@@ -29,7 +29,7 @@
                   ]))"
                   x-on:input="$event.target.classList.remove('is-invalid')"
                   x-on:change="$event.target.classList.remove('is-invalid')"
-                  x-on:submit="enviando = true">
+                  x-on:submit="normalizarCoordenadas(); enviando = true">
                 @csrf
 
                 {{-- Cliente --}}
@@ -76,17 +76,24 @@
                     <label for="coordenadas" class="inst-label">Ubicación</label>
                     <div class="inst-ubicacion">
                         <div class="inst-ubicacion-campo">
-                            <input type="text" id="coordenadas" name="coordenadas" readonly
-                                   x-model="coordenadas" x-ref="coordenadas" x-on:click="abrirMapa()"
-                                   class="form-control inst-mono inst-solo-lectura @error('coordenadas') is-invalid @enderror" placeholder="Sin marcar">
+                            <input type="text" id="coordenadas" name="coordenadas" autocomplete="off" spellcheck="false"
+                                   x-model="coordenadas" x-ref="coordenadas"
+                                   x-on:input="errorFormato = false"
+                                   x-on:paste="setTimeout(() => normalizarCoordenadas())"
+                                   x-on:change="normalizarCoordenadas()"
+                                   class="form-control inst-mono @error('coordenadas') is-invalid @enderror" placeholder="21.298194, -100.526667">
                             @error('coordenadas')
                                 <div class="invalid-feedback">{{ $message }}</div>
                             @enderror
                         </div>
                         <button type="button" class="btn btn-outline-secondary" x-on:click="abrirMapa()">
-                            <span x-text="coordenadas ? 'Cambiar' : 'Elegir en el mapa'">Elegir en el mapa</span>
+                            <span x-text="coordenadas ? 'Ver en el mapa' : 'Elegir en el mapa'">Elegir en el mapa</span>
                         </button>
                     </div>
+                    <p class="inst-ayuda inst-error" x-show="errorFormato" x-cloak>No reconozco ese formato. Pega algo como 21.298194, -100.526667.</p>
+                    @unless ($errors->has('coordenadas'))
+                        <p class="inst-ayuda" x-show="!errorFormato && !coordenadas">Pega las coordenadas de Google Maps o elígelas en el mapa.</p>
+                    @endunless
                 </div>
 
                 {{-- Ventana con el mapa para marcar la ubicación --}}
@@ -149,7 +156,7 @@
 
     <style>
         #instalaciones-view .inst-card { max-width: 36rem; background: #fff; border: 1px solid #e5e7eb; border-radius: 0.5rem; padding: 1.25rem; }
-        #instalaciones-view .inst-campo + .inst-campo { margin-top: 1.125rem; }
+        #instalaciones-view .inst-campo ~ .inst-campo { margin-top: 1.125rem; }
         #instalaciones-view .inst-label { display: block; margin-bottom: 0.375rem; font-size: 0.875rem; font-weight: 500; color: #374151; }
         #instalaciones-view .inst-opcional { margin-left: 0.25rem; font-weight: 400; color: #9ca3af; }
         #instalaciones-view .inst-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
@@ -157,7 +164,6 @@
         #instalaciones-view .inst-cliente { color: #374151; }
         #instalaciones-view .inst-sep { margin: 0 0.375rem; color: #d1d5db; }
         #instalaciones-view .inst-error { color: #b91c1c; }
-        #instalaciones-view .inst-solo-lectura { background-color: #fff; cursor: pointer; }
 
         /* Ventana del mapa */
         #instalaciones-view .mapa-modal { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(17, 24, 39, 0.45); }
@@ -222,6 +228,7 @@
                 errorNumero: Boolean(inicial.errorNumero), // el servidor ya muestra su propio mensaje
                 mapaAbierto: false,
                 temporal: null, // [lat, lng] marcado en la ventana, aún sin confirmar
+                errorFormato: false,
                 capa: localStorage.getItem('instalaciones.capa') === 'satelite' ? 'satelite' : 'mapa',
                 enviando: false,
                 peticion: 0,
@@ -230,9 +237,50 @@
                     if (this.numero) this.buscarCliente();
                 },
 
+                /**
+                 * Acepta lo que se suele copiar de Google Maps:
+                 *   21.298194, -100.526667
+                 *   21°17'53.5"N 100°31'36.0"W
+                 *   enlaces largos con @lat,lng · ?q=lat,lng · !3dlat!4dlng
+                 * Devuelve [lat, lng] o null.
+                 */
                 parsear(texto) {
-                    const m = String(texto).match(/^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$/);
-                    return m ? [parseFloat(m[1]), parseFloat(m[2])] : null;
+                    let t = String(texto ?? '').trim();
+                    try { t = decodeURIComponent(t); } catch (e) {}
+                    const num = '(-?\\d{1,3}(?:\\.\\d+)?)';
+                    const formatos = [
+                        new RegExp(`!3d${num}!4d${num}`),                              // pin de un lugar
+                        new RegExp(`[?&](?:q|query|ll|center)=${num}\\s*,\\s*${num}`), // ?q=lat,lng
+                        new RegExp(`/@${num},${num}`),                                 // centro del mapa
+                        new RegExp(`^${num}\\s*[,;\\s]\\s*${num}$`),                   // lat, lng
+                    ];
+                    let punto = null;
+                    for (const re of formatos) {
+                        const m = t.match(re);
+                        if (m) { punto = [parseFloat(m[1]), parseFloat(m[2])]; break; }
+                    }
+                    punto = punto || this.parsearGrados(t);
+                    return punto && Math.abs(punto[0]) <= 90 && Math.abs(punto[1]) <= 180 ? punto : null;
+                },
+
+                // Grados, minutos y segundos: 21°17'53.5"N 100°31'36.0"W (O = Oeste también vale)
+                parsearGrados(t) {
+                    const parte = '(\\d{1,3})°\\s*(\\d{1,2})[\'′]\\s*(\\d{1,2}(?:[.,]\\d+)?)["″]?\\s*([NSEOW])';
+                    const m = t.toUpperCase().match(new RegExp(`${parte}[\\s,]+${parte}`));
+                    if (!m) return null;
+                    const decimal = (g, min, seg, h) =>
+                        (parseInt(g, 10) + parseInt(min, 10) / 60 + parseFloat(seg.replace(',', '.')) / 3600) * ('SWO'.includes(h) ? -1 : 1);
+                    const a = decimal(m[1], m[2], m[3], m[4]);
+                    const b = decimal(m[5], m[6], m[7], m[8]);
+                    return 'EOW'.includes(m[4]) ? [b, a] : [a, b]; // si viene la longitud primero, se acomoda
+                },
+
+                normalizarCoordenadas() {
+                    const texto = this.coordenadas.trim();
+                    if (!texto) { this.errorFormato = false; return; }
+                    const punto = this.parsear(texto);
+                    this.errorFormato = !punto;
+                    if (punto) this.coordenadas = this.formatear(punto);
                 },
 
                 formatear([lat, lng]) {
