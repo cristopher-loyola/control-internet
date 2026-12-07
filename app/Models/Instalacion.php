@@ -29,6 +29,14 @@ class Instalacion extends Model
     }
 
     /**
+     * Usuario del sistema que capturó el registro.
+     */
+    public function registradoPor()
+    {
+        return $this->belongsTo(User::class, 'registrado_por');
+    }
+
+    /**
      * Personas que hicieron la instalación (puede ser más de una).
      */
     public function instaladores()

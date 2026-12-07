@@ -199,6 +199,110 @@
                     </button>
                 </div>
             </form>
+
+            {{-- Instalaciones registradas --}}
+            <section id="registradas" class="inst-lista" aria-labelledby="registradas-titulo">
+                <div class="inst-lista-header">
+                    <div>
+                        <h2 id="registradas-titulo" class="inst-lista-titulo">Instalaciones registradas</h2>
+                        <p class="inst-lista-sub">
+                            @if ($buscar !== '')
+                                {{ number_format($registradas->total()) }} {{ $registradas->total() === 1 ? 'resultado' : 'resultados' }} para «{{ $buscar }}»
+                            @else
+                                {{ number_format($totalRegistradas) }} en total
+                            @endif
+                        </p>
+                    </div>
+                    <form method="GET" action="{{ route('tecnico.instalaciones.index') }}#registradas" class="inst-buscar" role="search">
+                        <input type="search" name="buscar" value="{{ $buscar }}" class="form-control" placeholder="Número, nombre, MAC o instalador" aria-label="Buscar instalaciones">
+                        <button type="submit" class="btn btn-success">Buscar</button>
+                        @if ($buscar !== '')
+                            <a href="{{ route('tecnico.instalaciones.index') }}#registradas" class="inst-enlace">Limpiar</a>
+                        @endif
+                    </form>
+                </div>
+
+                @if ($registradas->isEmpty())
+                    <div class="inst-vacio">
+                        @if ($buscar !== '')
+                            No hay instalaciones que coincidan con «{{ $buscar }}».
+                        @else
+                            Aún no hay instalaciones registradas. Las que guardes arriba aparecerán aquí.
+                        @endif
+                    </div>
+                @else
+                    {{-- Celular: tarjetas --}}
+                    <div class="sm:hidden inst-tarjetas">
+                        @foreach ($registradas as $r)
+                            <article class="inst-tarjeta">
+                                <div class="inst-tarjeta-top">
+                                    <div class="inst-cliente-celda">
+                                        <span class="inst-num">{{ $r->usuario?->numero_servicio ?? '—' }}</span>
+                                        <span class="inst-nombre">{{ $r->usuario?->nombre_cliente ?? 'Cliente no encontrado' }}</span>
+                                    </div>
+                                    <time class="inst-fecha" datetime="{{ $r->created_at?->toIso8601String() }}">{{ $r->created_at?->format('d/m/Y') }}</time>
+                                </div>
+                                <dl class="inst-datos">
+                                    <div><dt>MAC</dt><dd class="inst-mono">{{ $r->mac ?? '—' }}</dd></div>
+                                    <div><dt>IP</dt><dd class="inst-mono">{{ $r->ip ?? '—' }}</dd></div>
+                                    <div><dt>Instaló</dt><dd>{{ $r->instalador ?? '—' }}</dd></div>
+                                    @if ($r->coordenadas)
+                                        <div><dt>Ubicación</dt><dd><a href="https://www.google.com/maps?q={{ $r->coordenadas }}" target="_blank" rel="noopener noreferrer" class="inst-enlace">Ver en mapa</a></dd></div>
+                                    @endif
+                                </dl>
+                            </article>
+                        @endforeach
+                    </div>
+
+                    {{-- Tablet y escritorio: tabla --}}
+                    <div class="hidden sm:block inst-tabla-caja">
+                        <table class="inst-tabla">
+                            <thead>
+                                <tr>
+                                    <th>Fecha</th>
+                                    <th>Cliente</th>
+                                    <th>MAC / IP</th>
+                                    <th>Instaló</th>
+                                    <th>Ubicación</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($registradas as $r)
+                                    <tr>
+                                        <td class="whitespace-nowrap">
+                                            <time datetime="{{ $r->created_at?->toIso8601String() }}">{{ $r->created_at?->format('d/m/Y') }}</time>
+                                            <span class="inst-sub">{{ $r->created_at?->format('H:i') }}@if ($r->registradoPor) · {{ $r->registradoPor->name }}@endif</span>
+                                        </td>
+                                        <td class="inst-col-cliente">
+                                            <span class="inst-num">{{ $r->usuario?->numero_servicio ?? '—' }}</span>
+                                            <span class="inst-sub">{{ $r->usuario?->nombre_cliente ?? 'Cliente no encontrado' }}</span>
+                                        </td>
+                                        <td class="inst-mono whitespace-nowrap">
+                                            {{ $r->mac ?? '—' }}
+                                            <span class="inst-sub">{{ $r->ip ?? 'Sin IP' }}</span>
+                                        </td>
+                                        <td class="inst-instalo">{{ $r->instalador ?? '—' }}</td>
+                                        <td class="whitespace-nowrap">
+                                            @if ($r->coordenadas)
+                                                <a href="https://www.google.com/maps?q={{ $r->coordenadas }}" target="_blank" rel="noopener noreferrer" class="inst-enlace" title="{{ $r->coordenadas }}">Ver en mapa</a>
+                                            @else
+                                                —
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+
+                    @if ($registradas->hasPages())
+                        <div class="inst-paginacion">
+                            <p class="inst-lista-sub">Mostrando {{ $registradas->firstItem() }} a {{ $registradas->lastItem() }} de {{ number_format($registradas->total()) }}</p>
+                            {{ $registradas->links('pagination::tailwind') }}
+                        </div>
+                    @endif
+                @endif
+            </section>
         </div>
     </div>
 
@@ -221,6 +325,36 @@
         #instalaciones-view .inst-check .form-check-input { flex: none; margin: 0; cursor: pointer; }
         #instalaciones-view .inst-check .form-check-input:checked { background-color: #15803d; border-color: #15803d; }
         #instalaciones-view .inst-check .form-check-input:focus { border-color: #15803d; box-shadow: 0 0 0 0.2rem rgba(21, 128, 61, 0.2); }
+
+        /* Lista de instalaciones registradas */
+        #instalaciones-view .inst-lista { margin-top: 2.5rem; scroll-margin-top: 5rem; }
+        #instalaciones-view .inst-lista-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.75rem 1.5rem; margin-bottom: 0.875rem; }
+        #instalaciones-view .inst-lista-titulo { margin: 0; font-size: 1.125rem; font-weight: 600; color: #111827; }
+        #instalaciones-view .inst-lista-sub { margin: 0.125rem 0 0; font-size: 0.8125rem; color: #6b7280; }
+        #instalaciones-view .inst-buscar { display: flex; align-items: center; gap: 0.5rem; width: 100%; max-width: 26rem; margin: 0; }
+        #instalaciones-view .inst-buscar .form-control { min-width: 0; }
+        #instalaciones-view .inst-buscar .btn { flex: none; font-size: 0.875rem; }
+        #instalaciones-view .inst-vacio { padding: 2.5rem 1rem; text-align: center; font-size: 0.875rem; color: #6b7280; background: #fff; border: 1px solid #e5e7eb; border-radius: 0.5rem; }
+        #instalaciones-view .inst-tabla-caja { overflow-x: auto; background: #fff; border: 1px solid #e5e7eb; border-radius: 0.5rem; }
+        #instalaciones-view .inst-tabla { width: 100%; border-collapse: collapse; font-size: 0.875rem; color: #1f2937; }
+        #instalaciones-view .inst-tabla th { padding: 0.625rem 0.875rem; background: #f9fafb; border-bottom: 1px solid #e5e7eb; text-align: left; font-size: 0.75rem; font-weight: 500; letter-spacing: 0.03em; text-transform: uppercase; color: #6b7280; white-space: nowrap; }
+        #instalaciones-view .inst-tabla td { padding: 0.625rem 0.875rem; border-bottom: 1px solid #f3f4f6; vertical-align: top; }
+        #instalaciones-view .inst-tabla tbody tr:last-child td { border-bottom: 0; }
+        #instalaciones-view .inst-tabla tbody tr:hover { background: #f9fafb; }
+        #instalaciones-view .inst-col-cliente { min-width: 11rem; }
+        #instalaciones-view .inst-instalo { min-width: 7rem; }
+        #instalaciones-view .inst-num { display: block; font-weight: 600; color: #111827; font-variant-numeric: tabular-nums; }
+        #instalaciones-view .inst-sub { display: block; margin-top: 0.125rem; font-size: 0.8125rem; color: #6b7280; }
+        #instalaciones-view .inst-tarjeta { padding: 0.875rem 1rem; background: #fff; border: 1px solid #e5e7eb; border-radius: 0.5rem; }
+        #instalaciones-view .inst-tarjeta-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }
+        #instalaciones-view .inst-cliente-celda { min-width: 0; }
+        #instalaciones-view .inst-cliente-celda .inst-num { display: inline; margin-right: 0.375rem; }
+        #instalaciones-view .inst-nombre { font-size: 0.875rem; color: #374151; }
+        #instalaciones-view .inst-fecha { flex: none; font-size: 0.75rem; color: #6b7280; }
+        #instalaciones-view .inst-datos { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem 1rem; margin: 0.75rem 0 0; }
+        #instalaciones-view .inst-datos dt { font-size: 0.6875rem; font-weight: 500; letter-spacing: 0.03em; text-transform: uppercase; color: #9ca3af; }
+        #instalaciones-view .inst-datos dd { margin: 0.125rem 0 0; font-size: 0.875rem; color: #1f2937; word-break: break-word; }
+        #instalaciones-view .inst-paginacion { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; margin-top: 1.25rem; }
 
         /* Ventana de instaladores */
         #instalaciones-view .lista-modal { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(17, 24, 39, 0.45); }
@@ -266,6 +400,8 @@
             #instalaciones-view .inst-card { padding: 1.5rem 1.75rem; }
         }
         @media (max-width: 639px) {
+            /* Tarjetas solo en celular (con display fijo fuera de aquí ganarían a sm:hidden) */
+            #instalaciones-view .inst-tarjetas { display: grid; gap: 0.75rem; }
             #instalaciones-view .inst-acciones .btn { width: 100%; }
             #instalaciones-view .inst-ubicacion { flex-direction: column; align-items: stretch; }
             #instalaciones-view .mapa-modal { padding: 0; }

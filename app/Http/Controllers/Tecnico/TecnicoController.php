@@ -51,11 +51,37 @@ class TecnicoController extends Controller
     /**
      * Formulario para registrar una instalación terminada.
      */
-    public function instalaciones()
+    public function instalaciones(Request $request)
     {
         $instaladores = Instalador::orderBy('nombre')->get(['id', 'nombre']);
 
-        return view('tecnico.instalaciones', compact('instaladores'));
+        // Lista de instalaciones registradas, la más reciente primero.
+        $buscar = trim((string) $request->query('buscar', ''));
+        $registradas = Instalacion::query()
+            ->with(['usuario:id,numero_servicio,nombre_cliente', 'registradoPor:id,name'])
+            ->when($buscar !== '', function ($consulta) use ($buscar) {
+                $hex = strtoupper(preg_replace('/[^0-9A-Fa-f]/', '', $buscar));
+                $consulta->where(function ($q) use ($buscar, $hex) {
+                    $q->where('instalador', 'like', "%{$buscar}%")
+                        ->orWhereHas('usuario', function ($u) use ($buscar) {
+                            $u->where('nombre_cliente', 'like', "%{$buscar}%");
+                            if (ctype_digit($buscar)) {
+                                $u->orWhere('numero_servicio', (int) $buscar);
+                            }
+                        });
+                    // La MAC se busca sin importar si se escriben los ":" (ej. "e5f6" o "E5:F6").
+                    if (strlen($hex) >= 4) {
+                        $q->orWhereRaw("REPLACE(mac, ':', '') LIKE ?", ["%{$hex}%"]);
+                    }
+                });
+            })
+            ->latest('id')
+            ->paginate(15)
+            ->withQueryString()
+            ->fragment('registradas');
+        $totalRegistradas = $buscar === '' ? $registradas->total() : Instalacion::count();
+
+        return view('tecnico.instalaciones', compact('instaladores', 'registradas', 'buscar', 'totalRegistradas'));
     }
 
     /**

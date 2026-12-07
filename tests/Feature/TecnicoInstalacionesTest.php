@@ -124,6 +124,49 @@ class TecnicoInstalacionesTest extends TestCase
         $this->assertDatabaseCount('instalacion_instalador', 0);
     }
 
+    public function test_lista_muestra_instalaciones_y_busca_por_mac_nombre_e_instalador(): void
+    {
+        $tecnico = User::factory()->create(['role' => 'tecnico', 'name' => 'Captura Prueba']);
+        $ana = Instalador::create(['nombre' => 'Ana Lista']);
+        $luis = Instalador::create(['nombre' => 'Luis Lista']);
+        Usuario::factory()->create(['numero_servicio' => 5601, 'nombre_cliente' => 'Cliente Uno']);
+        Usuario::factory()->create(['numero_servicio' => 5602, 'nombre_cliente' => 'Cliente Dos']);
+
+        foreach ([['5601', 'A1:B2:C3:D4:E5:F6', [$ana->id, $luis->id]], ['5602', '11:22:33:44:55:66', [$luis->id]]] as [$numero, $mac, $quienes]) {
+            $this->actingAs($tecnico)->post(route('tecnico.instalaciones.store'), [
+                'numero_servicio' => $numero,
+                'mac' => $mac,
+                'coordenadas' => '21.298194, -100.526667',
+                'instaladores' => $quienes,
+            ])->assertSessionHasNoErrors();
+        }
+
+        $this->actingAs($tecnico)->get(route('tecnico.instalaciones.index'))
+            ->assertOk()
+            ->assertSee('Instalaciones registradas')
+            ->assertSee('2 en total')
+            ->assertSee('Cliente Uno')
+            ->assertSee('A1:B2:C3:D4:E5:F6')
+            ->assertSee('Ana Lista, Luis Lista')
+            ->assertSee('Captura Prueba')
+            ->assertSee('https://www.google.com/maps?q=21.298194,-100.526667', false);
+
+        // MAC sin ":" y en minúsculas
+        $this->actingAs($tecnico)->get(route('tecnico.instalaciones.index', ['buscar' => 'e5f6']))
+            ->assertSee('Cliente Uno')->assertDontSee('Cliente Dos');
+
+        // Número de servicio
+        $this->actingAs($tecnico)->get(route('tecnico.instalaciones.index', ['buscar' => '5602']))
+            ->assertSee('Cliente Dos')->assertDontSee('Cliente Uno');
+
+        // Instalador
+        $this->actingAs($tecnico)->get(route('tecnico.instalaciones.index', ['buscar' => 'Ana']))
+            ->assertSee('Cliente Uno')->assertDontSee('Cliente Dos');
+
+        $this->actingAs($tecnico)->get(route('tecnico.instalaciones.index', ['buscar' => 'nadie']))
+            ->assertSee('No hay instalaciones que coincidan');
+    }
+
     public function test_otros_perfiles_no_pueden_entrar(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
