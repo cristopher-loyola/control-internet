@@ -116,6 +116,13 @@
                         #clientes-view table td.h-10,
                         #clientes-view table th.h-10 { padding-left: 1rem !important; padding-right: 1rem !important; }
 
+                        /* Punto de pago con la regla de Cortes: verde al corriente, amarillo solo el mes en curso, rojo por cortar */
+                        #clientes-view .cliente-con-punto { display: flex; align-items: flex-start; gap: 0.5rem; }
+                        #clientes-view .punto-pago { flex-shrink: 0; width: 0.5rem; height: 0.5rem; margin-top: 0.375rem; border-radius: 9999px; }
+                        #clientes-view .punto-pago.al-corriente { background-color: #16a34a; }
+                        #clientes-view .punto-pago.mes-actual { background-color: #f59e0b; }
+                        #clientes-view .punto-pago.corte { background-color: #dc2626; }
+
                         /* En celular: texto de 16px en campos para que iOS no haga zoom al escribir */
                         @media (max-width: 640px) {
                             #clientes-view input.form-input,
@@ -131,9 +138,12 @@
                                  :class="selected === {{ $c->id }} ? 'ring-2 ring-indigo-400 bg-indigo-50 dark:bg-gray-700/40' : 'bg-white dark:bg-gray-800'"
                                  class="rounded-lg border border-gray-200 dark:border-gray-700 p-4 shadow-sm cursor-pointer">
                                 <div class="flex items-center justify-between mb-2">
-                                    <div>
-                                        <div class="font-semibold text-sm">{{ $c->nombre_cliente }}</div>
-                                        @include('tecnico.partials.estado-pago', ['u' => $c])
+                                    <div class="cliente-con-punto">
+                                        @include('tecnico.partials.punto-pago', ['estado' => $c->punto_pago])
+                                        <div>
+                                            <div class="font-semibold text-sm">{{ $c->nombre_cliente }}</div>
+                                            @include('tecnico.partials.estado-pago', ['u' => $c])
+                                        </div>
                                     </div>
                                     <span class="text-xs font-medium text-gray-500">#{{ $c->numero_servicio }}</span>
                                 </div>
@@ -178,8 +188,13 @@
                                     <tr x-on:click="selectRow(@js(['id' => $c->id, 'numero_servicio' => $c->numero_servicio, 'nombre_cliente' => $c->nombre_cliente, 'domicilio' => $c->domicilio, 'comunidad' => $c->comunidad, 'telefono' => $c->telefono, 'uso' => $c->uso, 'tecnologia' => $c->tecnologia, 'dispositivo' => $c->dispositivo, 'megas' => $c->megas, 'tarifa' => $c->tarifa, 'estado_id' => $c->estado_id, 'estatus_servicio_id' => $c->estatus_servicio_id]))" :class="selected === {{ $c->id }} ? 'bg-indigo-50 dark:bg-gray-700/40' : ''" class="cursor-pointer hover:bg-gray-50">
                                         <td class="h-10 px-4 py-2 whitespace-nowrap text-sm">{{ $c->numero_servicio }}</td>
                                         <td class="h-10 px-4 py-2 text-sm min-w-[15rem]">
-                                            <div class="font-medium text-gray-900">{{ $c->nombre_cliente }}</div>
-                                            @include('tecnico.partials.estado-pago', ['u' => $c])
+                                            <div class="cliente-con-punto">
+                                                @include('tecnico.partials.punto-pago', ['estado' => $c->punto_pago])
+                                                <div>
+                                                    <div class="font-medium text-gray-900">{{ $c->nombre_cliente }}</div>
+                                                    @include('tecnico.partials.estado-pago', ['u' => $c])
+                                                </div>
+                                            </div>
                                         </td>
                                         <td class="h-10 px-4 py-2 whitespace-nowrap text-sm">{{ $c->domicilio ?? '—' }}</td>
                                         <td class="h-10 px-4 py-2 whitespace-nowrap text-sm">{{ $c->telefono ?? '—' }}</td>

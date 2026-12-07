@@ -443,10 +443,17 @@ class TecnicoController extends Controller
         // Sugerencias para el filtro de dirección
         $direcciones = Usuario::sugerenciasDireccion();
 
+        $mesActual = now()->format('Y-m');
+        $diaDelMes = now()->day;
         foreach ($clientes as $c) {
             $adeudo = $morosidadService->calcularAdeudoUsuario((string) $c->numero_servicio);
             $c->pago_al_corriente = ((float) ($adeudo['pendiente'] ?? 0)) <= 0.01;
             $c->pago_label = $this->pagoLabel($adeudo);
+            // Punto de color con la misma regla que Cortes: rojo = por cortar (debe meses anteriores),
+            // amarillo = solo debe el mes en curso (todavía no se corta), verde = al corriente.
+            $c->punto_pago = $this->debeSerCortado($c, $adeudo, $mesActual, $diaDelMes, $morosidadService)
+                ? 'corte'
+                : ($c->pago_al_corriente ? 'al-corriente' : 'mes-actual');
         }
 
         return view('tecnico.clientes.index', compact('clientes', 'direcciones'));
