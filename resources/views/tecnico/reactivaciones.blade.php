@@ -148,4 +148,4 @@
             padding-bottom: 1rem;
         }
     </style>
-</x-app-layout>
+</x-app-tecnico-layout>

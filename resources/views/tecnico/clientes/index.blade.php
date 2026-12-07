@@ -5,7 +5,7 @@
         </h2>
     </x-slot>
 
-    <div class="py-12" id="clientes-view" x-data="{
+    <div class="py-5 sm:py-8" id="clientes-view" x-data="{
         selected: null,
         isLoading: false,
         form: { id: null, numero_servicio: '', nombre_cliente: '', domicilio: '', comunidad: '', telefono: '', uso: '', megas: '', tecnologia: '', dispositivo: '', tarifa: '', estado_id: '', estatus_servicio_id: '' },
@@ -50,12 +50,24 @@
         @if (session('status') === 'cliente-actualizado')
             <div x-data x-init="Swal.fire({ icon: 'success', title: '¡Éxito!', text: 'Cliente actualizado correctamente.' })"></div>
         @endif
-        <div class="max-w-none w-full mx-auto sm:px-4 lg:px-8">
+        <div class="max-w-none w-full mx-auto px-3 sm:px-6 lg:px-8">
 
-            <div class="flex justify-between items-center mb-4 gap-3">
-                <form action="{{ route('tecnico.clientes.index') }}" method="GET" class="flex items-center gap-2" x-on:submit="isLoading = true">
-                    <input type="text" name="q" value="{{ request('q') }}" placeholder="Buscar por nombre, número o teléfono..." class="form-input rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm py-1 w-64">
-                    <select name="tec" class="form-select rounded-md border-gray-300 text-sm py-1 px-2">
+            {{-- Encabezado de la página --}}
+            <div class="mb-4 sm:mb-5">
+                <h1 class="text-xl sm:text-2xl font-semibold text-gray-900 mb-0">Clientes</h1>
+                <p class="text-sm text-gray-500 mt-1 mb-0">
+                    Busca un cliente para ver sus datos o actualizar su IP y MAC.
+                    @if ($clientes->total() > 0)
+                        <span class="whitespace-nowrap">· {{ number_format($clientes->total()) }} {{ $clientes->total() === 1 ? 'cliente' : 'clientes' }}</span>
+                    @endif
+                </p>
+            </div>
+
+            <div class="mb-4">
+                <form action="{{ route('tecnico.clientes.index') }}" method="GET" role="search"
+                      class="flex flex-col lg:flex-row lg:flex-wrap lg:items-center gap-2 m-0" x-on:submit="isLoading = true">
+                    <input type="text" name="q" value="{{ request('q') }}" placeholder="Nombre, número o teléfono" aria-label="Buscar por nombre, número o teléfono" class="form-input rounded-md border-gray-300 shadow-sm focus:border-green-600 focus:ring-green-600 text-sm py-1 w-full lg:w-auto lg:flex-1 lg:min-w-[14rem]">
+                    <select name="tec" aria-label="Filtrar por rango" class="form-select rounded-md border-gray-300 text-sm py-1 px-2 w-full lg:!w-52 lg:flex-none">
                         <option value="">Filtrar por rango</option>
                         <option value="ina" {{ request('tec') === 'ina' ? 'selected' : '' }}>INA (1000–4200)</option>
                         <option value="foi" {{ request('tec') === 'foi' ? 'selected' : '' }}>FOI (4800–5999)</option>
@@ -63,30 +75,31 @@
                     </select>
                     {{-- Filtro por dirección (domicilio, comunidad o zona), con sugerencias de lo ya capturado --}}
                     <input type="text" name="dir" value="{{ request('dir') }}" list="tecnico-clientes-direcciones" autocomplete="off"
-                        placeholder="Dirección, comunidad o zona..."
+                        placeholder="Dirección, comunidad o zona"
+                        aria-label="Filtrar por dirección, comunidad o zona"
                         title="Ej. Pozo Hondo: muestra todos los clientes con esa dirección"
-                        class="form-input rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm py-1 w-64">
+                        class="form-input rounded-md border-gray-300 shadow-sm focus:border-green-600 focus:ring-green-600 text-sm py-1 w-full lg:w-auto lg:flex-1 lg:min-w-[14rem]">
                     <datalist id="tecnico-clientes-direcciones">
                         @foreach(($direcciones ?? []) as $direccion)
                             <option value="{{ $direccion }}"></option>
                         @endforeach
                     </datalist>
-                    <button type="submit" class="btn btn-primary btn-sm">Buscar</button>
-                    @if(request('q') || request('tec') || request('dir'))
-                        <a href="{{ route('tecnico.clientes.index') }}" class="btn btn-secondary btn-sm" style="text-decoration: none;">Limpiar</a>
-                    @endif
+                    <div class="flex gap-2">
+                        <button type="submit" class="btn btn-success btn-sm flex-1 lg:flex-none lg:px-4">Buscar</button>
+                        @if(request('q') || request('tec') || request('dir'))
+                            <a href="{{ route('tecnico.clientes.index') }}" class="btn btn-outline-secondary btn-sm flex-1 lg:flex-none lg:px-4" style="text-decoration: none;">Limpiar</a>
+                        @endif
+                    </div>
                 </form>
 
-                <div class="flex gap-3">
-                    {{-- Botones "Buscar historial" e "Historial" ocultos para el técnico
-                    <button type="button" class="btn btn-primary" x-data x-on:click.prevent="$dispatch('open-modal', 'tecnico-clientes-historial-buscar')">Buscar historial</button>
-                    <a :href="selected ? '{{ route('tecnico.clientes.historial', ['numero' => '__NUM__']) }}'.replace('__NUM__', form.numero_servicio ?? '') : '#'" :class="selected ? 'btn btn-info' : 'btn btn-secondary opacity-50'" :aria-disabled="!selected">Historial</a>
-                    --}}
-                </div>
+                {{-- Botones "Buscar historial" e "Historial" ocultos para el técnico
+                <button type="button" class="btn btn-primary" x-data x-on:click.prevent="$dispatch('open-modal', 'tecnico-clientes-historial-buscar')">Buscar historial</button>
+                <a :href="selected ? '{{ route('tecnico.clientes.historial', ['numero' => '__NUM__']) }}'.replace('__NUM__', form.numero_servicio ?? '') : '#'" :class="selected ? 'btn btn-info' : 'btn btn-secondary opacity-50'" :aria-disabled="!selected">Historial</a>
+                --}}
             </div>
 
-            <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg">
-                <div class="p-6 text-gray-900 dark:text-gray-100">
+            <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm rounded-lg border border-gray-200/70">
+                <div class="p-3 sm:p-6 text-gray-900 dark:text-gray-100">
                     <style>.skel{position:relative;overflow:hidden;background-color:rgba(229,231,235,1);border-radius:4px}.skel::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.5),transparent);animation:skel-shimmer 1.4s infinite}@keyframes skel-shimmer{100%{transform:translateX(100%)}}
                         /* Targets grandes para uso vía AnyDesk (mouse impreciso/lag remoto) */
                         #clientes-view input.form-input,
@@ -100,17 +113,11 @@
                         #clientes-view table td.h-10,
                         #clientes-view table th.h-10 { height: auto; min-height: 3rem; padding-top: 0.85rem; padding-bottom: 0.85rem; }
 
+                        /* En celular: texto de 16px en campos para que iOS no haga zoom al escribir */
                         @media (max-width: 640px) {
-                            .max-w-none .flex.justify-between.items-center.mb-4 { flex-direction: column; gap: 0.75rem; align-items: stretch; }
-                            .max-w-none .flex.justify-between.items-center.mb-4 form.flex.items-center.gap-2 { flex-direction: column; align-items: stretch; }
-                            .max-w-none .flex.justify-between.items-center.mb-4 form.flex.items-center.gap-2 > * { width: 100%; }
-                            .max-w-none .flex.justify-between.items-center.mb-4 form.flex.items-center.gap-2 input,
-                            .max-w-none .flex.justify-between.items-center.mb-4 form.flex.items-center.gap-2 select { width: 100%; max-width: none; font-size: 1rem; min-height: 2.75rem; }
-                            .max-w-none .flex.justify-between.items-center.mb-4 .flex.gap-3 { flex-wrap: wrap; justify-content: center; }
-                            .max-w-none .flex.justify-between.items-center.mb-4 .flex.gap-3 > * { flex: 1 1 calc(50% - 0.375rem); min-width: 140px; }
-                            .max-w-none .btn { font-size: 0.875rem; padding: 0.5rem 0.75rem; }
-                            .max-w-none .btn-sm { font-size: 0.8125rem; padding: 0.5rem 0.75rem; }
-                            .max-w-none .p-6 { padding: 0.75rem; }
+                            #clientes-view input.form-input,
+                            #clientes-view select.form-select { font-size: 1rem; }
+                            #clientes-view .btn { font-size: 0.875rem; padding: 0.5rem 0.75rem; }
                         }
                     </style>
 
@@ -173,13 +180,13 @@
                                 @forelse ($clientes as $c)
                                     <tr x-on:click="selectRow(@js(['id' => $c->id, 'numero_servicio' => $c->numero_servicio, 'nombre_cliente' => $c->nombre_cliente, 'domicilio' => $c->domicilio, 'comunidad' => $c->comunidad, 'telefono' => $c->telefono, 'uso' => $c->uso, 'tecnologia' => $c->tecnologia, 'dispositivo' => $c->dispositivo, 'megas' => $c->megas, 'tarifa' => $c->tarifa, 'estado_id' => $c->estado_id, 'estatus_servicio_id' => $c->estatus_servicio_id]))" :class="selected === {{ $c->id }} ? 'bg-indigo-50 dark:bg-gray-700/40' : ''" class="cursor-pointer hover:bg-gray-50">
                                         <td class="h-10 px-4 py-2 whitespace-nowrap text-sm">{{ $c->numero_servicio }}</td>
-                                        <td class="h-10 px-4 py-2 text-sm">
-                                            <span class="inline-flex items-center gap-2">
-                                                <span class="inline-block w-2 h-2 rounded-full {{ !is_null($c->fecha_contratacion) ? 'bg-emerald-600' : 'bg-gray-300' }}"></span>
+                                        <td class="h-10 px-4 py-2 text-sm min-w-[15rem]">
+                                            <span class="inline-flex items-center gap-2 font-medium text-gray-900">
+                                                <span class="inline-block w-2 h-2 rounded-full flex-shrink-0 {{ !is_null($c->fecha_contratacion) ? 'bg-emerald-600' : 'bg-gray-300' }}"></span>
                                                 <span>{{ $c->nombre_cliente }}</span>
                                             </span>
                                             <div class="mt-1">
-                                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold {{ $c->pago_al_corriente ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }}">
+                                                <span class="inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded-full text-[11px] font-semibold {{ $c->pago_al_corriente ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }}">
                                                     {{ $c->pago_label }}
                                                 </span>
                                             </div>
@@ -214,6 +221,7 @@
                             {{ $clientes->links('pagination::tailwind') }}
                         </div>
                     @endif
+                </div>
             </div>
         </div>
 
@@ -279,4 +287,4 @@
             </form>
         </x-modal>
     </div>
-</x-app-layout>
+</x-app-tecnico-layout>

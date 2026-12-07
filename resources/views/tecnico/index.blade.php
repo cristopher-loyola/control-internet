@@ -1,4 +1,4 @@
-<x-app-tecnico-layout title="Técnico/Instalador">
+<x-app-tecnico-layout title="Soporte Técnico">
     <x-slot name="header">
         <h2 class="font-semibold text-xl text-white leading-tight">
             {{ __('Dashboard') }}
@@ -14,4 +14,4 @@
             </div>
         </div>
     </div>
-</x-app-layout>
+</x-app-tecnico-layout>

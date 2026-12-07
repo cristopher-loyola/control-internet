@@ -351,4 +351,4 @@
             .max-w-7xl .max-w-xs { max-width: 90vw; }
         }
     </style>
-</x-app-layout>
+</x-app-tecnico-layout>

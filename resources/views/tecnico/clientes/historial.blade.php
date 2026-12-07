@@ -93,4 +93,4 @@
         #historial-view table td,
         #historial-view table th { padding-top: 0.75rem; padding-bottom: 0.75rem; }
     </style>
-</x-app-layout>
+</x-app-tecnico-layout>

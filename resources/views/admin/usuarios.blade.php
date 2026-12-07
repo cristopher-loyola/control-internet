@@ -168,7 +168,7 @@
                 <select id="create_role" name="role" class="form-select mt-1 block w-full rounded border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white">
                     <option value="">Sin rol</option>
                     @foreach (($roles ?? []) as $r)
-                        <option value="{{ $r }}">{{ ucfirst(str_replace('_', ' ', $r)) }}</option>
+                        <option value="{{ $r }}">{{ \App\Models\User::labelForRole($r) }}</option>
                     @endforeach
                 </select>
             </div>
@@ -215,7 +215,7 @@
                 <select id="edit_role" name="role" x-model="edit.role" class="form-select mt-1 block w-full rounded border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white">
                     <option value="">Sin rol</option>
                     @foreach (($roles ?? []) as $r)
-                        <option value="{{ $r }}">{{ ucfirst(str_replace('_', ' ', $r)) }}</option>
+                        <option value="{{ $r }}">{{ \App\Models\User::labelForRole($r) }}</option>
                     @endforeach
                 </select>
             </div>

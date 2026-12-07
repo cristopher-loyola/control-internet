@@ -51,11 +51,17 @@ class User extends Authenticatable
 
     public function getRoleLabelAttribute(): string
     {
-        $role = $this->role;
+        return self::labelForRole($this->role);
+    }
 
+    /**
+     * Nombre visible de un rol. La clave interna ('tecnico', etc.) no cambia.
+     */
+    public static function labelForRole(?string $role): string
+    {
         return match ($role) {
             'admin' => 'Administrador',
-            'tecnico' => 'Técnico/Instalador',
+            'tecnico' => 'Soporte Técnico',
             'pagos' => 'Pagos',
             'contrataciones' => 'Contrataciones',
             null, '' => 'Tipo de usuario no definido',

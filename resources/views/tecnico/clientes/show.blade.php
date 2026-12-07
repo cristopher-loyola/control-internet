@@ -186,4 +186,4 @@
             font-size: 0.95rem;
         }
     </style>
-</x-app-layout>
+</x-app-tecnico-layout>
