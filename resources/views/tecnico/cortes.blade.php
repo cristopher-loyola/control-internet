@@ -165,35 +165,47 @@
         </div>
 
         <!-- Modal de Configuración de Cortadores -->
-        <div x-show="openConfigModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-           <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full max-w-xs p-2 overflow-hidden">
-                <div class="flex justify-between items-center mb-4 border-b pb-2 dark:border-gray-700">
-                    <h3 class="text-lg font-bold dark:text-white uppercase tracking-wide">Gestionar Cortadores</h3>
-                    <button @click="openConfigModal = false" class="text-gray-500 hover:text-red-500 text-2xl w-11 h-11 flex items-center justify-center rounded hover:bg-gray-100 dark:hover:bg-gray-700">&times;</button>
-                </div>
-
-                <div class="mb-4">
-                    <label class="block text-xs font-bold uppercase mb-1 dark:text-gray-300">Nuevo Cortador</label>
-                    <div class="flex gap-2">
-                        <input type="text" x-model="nuevoNombre" placeholder="Nombre..."
-                            class="form-input w-full rounded border-gray-300 dark:bg-gray-700 dark:text-white">
-                        <button @click="addCortador()" class="btn btn-primary">Añadir</button>
+        {{-- Se cierra con Esc, con la X o tocando fuera. z-index 70: queda por encima del menú lateral (60). --}}
+        <div x-show="openConfigModal" x-cloak x-transition.opacity
+             x-on:click.self="openConfigModal = false"
+             x-on:keydown.escape.window="openConfigModal = false"
+             x-init="$watch('openConfigModal', abierto => abierto && $nextTick(() => $refs.nuevoCortador.focus()))"
+             class="modal-cortadores">
+            <div class="modal-cortadores-panel" role="dialog" aria-modal="true" aria-labelledby="cortadores-titulo">
+                <div class="mc-header">
+                    <div>
+                        <h3 id="cortadores-titulo" class="mc-titulo">Cortadores</h3>
+                        <p class="mc-sub">Personas que aparecen en «¿Quién cortó?».</p>
                     </div>
+                    <button type="button" @click="openConfigModal = false" class="mc-cerrar" aria-label="Cerrar">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
                 </div>
 
-                <div class="max-h-60 overflow-y-auto border rounded dark:border-gray-700 p-2">
-                    <template x-for="c in cortadores" :key="c.id">
-                        <div class="flex justify-between items-center py-2 border-b last:border-0 dark:border-gray-700">
-                            <span class="text-sm dark:text-white" x-text="c.nombre"></span>
-                            <button @click="removeCortador(c.id)"
-                                class="text-red-500 hover:text-red-700 p-3 rounded-full hover:bg-red-50 dark:hover:bg-red-900/20 transition-all duration-200"
-                                title="Eliminar">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                </svg>
-                            </button>
-                        </div>
-                    </template>
+                <div class="mc-body">
+                    <label for="nuevo-cortador" class="mc-label">Agregar cortador</label>
+                    <form class="mc-form" x-on:submit.prevent="addCortador()">
+                        <input id="nuevo-cortador" type="text" x-model="nuevoNombre" x-ref="nuevoCortador" placeholder="Nombre" autocomplete="off"
+                            class="form-input rounded-lg border-gray-300 focus:border-green-600 focus:ring-green-600">
+                        <button type="submit" class="btn btn-primary">Añadir</button>
+                    </form>
+
+                    <div class="mc-lista">
+                        <template x-for="c in cortadores" :key="c.id">
+                            <div class="mc-item">
+                                <span x-text="c.nombre"></span>
+                                <button type="button" @click="removeCortador(c.id)" class="mc-eliminar"
+                                    :title="'Eliminar ' + c.nombre" :aria-label="'Eliminar ' + c.nombre">
+                                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </template>
+                        <p x-show="cortadores.length === 0" class="mc-vacio">Aún no hay cortadores. Agrega el primero arriba.</p>
+                    </div>
                 </div>
             </div>
         </div>
@@ -341,6 +353,27 @@
         /* Tarjetas (celular): sombra interior en vez de border-left, porque .border de Bootstrap lleva !important */
         #cortes-view div.corte-ok { box-shadow: inset 4px 0 0 #22c55e; }
         #cortes-view div.corte-pendiente { box-shadow: inset 4px 0 0 #ef4444; }
+        /* Ventana de cortadores (medidas propias: las utilidades p-*, gap-* de Bootstrap pisan a Tailwind) */
+        #cortes-view .modal-cortadores { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(17, 24, 39, 0.45); }
+        #cortes-view .modal-cortadores-panel { width: 100%; max-width: 28rem; background: #fff; border-radius: 0.75rem; box-shadow: 0 20px 40px rgba(0, 0, 0, 0.18); overflow: hidden; }
+        #cortes-view .mc-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1.25rem 1.25rem 1rem; border-bottom: 1px solid #f3f4f6; }
+        #cortes-view .mc-titulo { margin: 0; font-size: 1rem; font-weight: 600; color: #111827; }
+        #cortes-view .mc-sub { margin: 0.25rem 0 0; font-size: 0.8125rem; color: #6b7280; }
+        #cortes-view .mc-cerrar,
+        #cortes-view .mc-eliminar { display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; flex-shrink: 0; border: 0; border-radius: 0.5rem; background: transparent; color: #9ca3af; transition: background-color .15s, color .15s; }
+        #cortes-view .mc-cerrar:hover { background: #f3f4f6; color: #374151; }
+        #cortes-view .mc-eliminar:hover { background: #fef2f2; color: #dc2626; }
+        #cortes-view .mc-cerrar svg,
+        #cortes-view .mc-eliminar svg { width: 1.125rem; height: 1.125rem; }
+        #cortes-view .mc-body { padding: 1rem 1.25rem 1.25rem; }
+        #cortes-view .mc-label { display: block; margin-bottom: 0.375rem; font-size: 0.8125rem; font-weight: 500; color: #374151; }
+        #cortes-view .mc-form { display: flex; gap: 0.5rem; margin: 0 0 1rem; }
+        #cortes-view .mc-form .form-input { flex: 1 1 auto; min-width: 0; }
+        #cortes-view .mc-lista { max-height: 15rem; overflow-y: auto; border: 1px solid #e5e7eb; border-radius: 0.5rem; }
+        #cortes-view .mc-item { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.375rem 0.375rem 0.375rem 0.875rem; font-size: 0.875rem; color: #111827; }
+        #cortes-view .mc-item + .mc-item { border-top: 1px solid #f3f4f6; }
+        #cortes-view .mc-vacio { margin: 0; padding: 1.5rem 1rem; text-align: center; font-size: 0.875rem; color: #6b7280; }
+
         /* Estado y pago en texto plano: sin pastillas ni iconos, el color lleva la información */
         #cortes-view .estado-corte { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; }
         #cortes-view .estado-corte.ok { color: #15803d; }
