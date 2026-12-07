@@ -822,7 +822,7 @@ class AdminController extends Controller
         ]);
     }
 
-    public function clientes(Request $request)
+    public function clientes(Request $request, MorosidadService $morosidadService)
     {
         $q = trim((string) $request->input('q'));
         $tec = strtolower(trim((string) $request->input('tec', '')));
@@ -897,6 +897,14 @@ class AdminController extends Controller
                     }
                 }
             }
+        }
+
+        // Semáforo junto al nombre, con la regla de Cortes: verde al corriente,
+        // amarillo solo debe el mes en curso, rojo debe meses anteriores (por cortar).
+        $mesActual = $hoy->format('Y-m');
+        foreach ($clientes as $c) {
+            $adeudo = $morosidadService->calcularAdeudoUsuario((string) $c->numero_servicio);
+            $c->punto_pago = $morosidadService->puntoPago($c, $adeudo, $mesActual, $hoy->day);
         }
 
         return view('admin.clientes.index', compact('clientes', 'q', 'tec', 'dir', 'fodMax', 'direcciones'));

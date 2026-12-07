@@ -213,9 +213,7 @@
                                         <td class="h-10 px-4 py-2 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 align-middle">{{ $c->numero_servicio }}</td>
                                         <td class="h-10 px-4 py-2 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 align-middle">
                                             <span class="inline-flex items-center gap-2 leading-none">
-                                                <span
-                                                    class="inline-block w-2 h-2 rounded-full {{ !is_null($c->fecha_contratacion) ? 'bg-emerald-600' : 'bg-gray-300 dark:bg-gray-600' }}"
-                                                ></span>
+                                                <x-punto-pago :estado="$c->punto_pago" />
                                                 <span>{{ $c->nombre_cliente }}</span>
                                             </span>
                                         </td>

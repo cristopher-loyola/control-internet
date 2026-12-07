@@ -116,12 +116,9 @@
                         #clientes-view table td.h-10,
                         #clientes-view table th.h-10 { padding-left: 1rem !important; padding-right: 1rem !important; }
 
-                        /* Punto de pago con la regla de Cortes: verde al corriente, amarillo solo el mes en curso, rojo por cortar */
+                        /* Semáforo de pago (componente x-punto-pago): alineado con la primera línea del nombre */
                         #clientes-view .cliente-con-punto { display: flex; align-items: flex-start; gap: 0.5rem; }
-                        #clientes-view .punto-pago { flex-shrink: 0; width: 0.5rem; height: 0.5rem; margin-top: 0.375rem; border-radius: 9999px; }
-                        #clientes-view .punto-pago.al-corriente { background-color: #16a34a; }
-                        #clientes-view .punto-pago.mes-actual { background-color: #f59e0b; }
-                        #clientes-view .punto-pago.corte { background-color: #dc2626; }
+                        #clientes-view .punto-pago { margin-top: 0.375rem; }
 
                         /* En celular: texto de 16px en campos para que iOS no haga zoom al escribir */
                         @media (max-width: 640px) {
@@ -139,7 +136,7 @@
                                  class="rounded-lg border border-gray-200 dark:border-gray-700 p-4 shadow-sm cursor-pointer">
                                 <div class="flex items-center justify-between mb-2">
                                     <div class="cliente-con-punto">
-                                        @include('tecnico.partials.punto-pago', ['estado' => $c->punto_pago])
+                                        <x-punto-pago :estado="$c->punto_pago" />
                                         <div>
                                             <div class="font-semibold text-sm">{{ $c->nombre_cliente }}</div>
                                             @include('tecnico.partials.estado-pago', ['u' => $c])
@@ -189,7 +186,7 @@
                                         <td class="h-10 px-4 py-2 whitespace-nowrap text-sm">{{ $c->numero_servicio }}</td>
                                         <td class="h-10 px-4 py-2 text-sm min-w-[15rem]">
                                             <div class="cliente-con-punto">
-                                                @include('tecnico.partials.punto-pago', ['estado' => $c->punto_pago])
+                                                <x-punto-pago :estado="$c->punto_pago" />
                                                 <div>
                                                     <div class="font-medium text-gray-900">{{ $c->nombre_cliente }}</div>
                                                     @include('tecnico.partials.estado-pago', ['u' => $c])

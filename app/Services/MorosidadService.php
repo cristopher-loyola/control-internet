@@ -726,6 +726,20 @@ class MorosidadService
     }
 
     /**
+     * Semáforo de pago para las listas de clientes, con la misma regla que Cortes:
+     * 'corte' (rojo) = debe meses anteriores, se corta; 'mes-actual' (amarillo) =
+     * solo debe el mes en curso, todavía no se corta; 'al-corriente' (verde).
+     */
+    public function puntoPago(Usuario $usuario, array $adeudo, string $mesActual, int $diaDelMes): string
+    {
+        if ($this->debeSerCortado($usuario, $adeudo, $mesActual, $diaDelMes)) {
+            return 'corte';
+        }
+
+        return ((float) ($adeudo['pendiente'] ?? 0)) <= 0.01 ? 'al-corriente' : 'mes-actual';
+    }
+
+    /**
      * Aplica un pago sobre el adeudo manual (importado) de un usuario: si el
      * pago cubre el adeudo completo lo limpia, si es parcial lo reduce.
      * Guarda el valor previo dentro del payload de la factura
