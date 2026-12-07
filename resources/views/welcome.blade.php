@@ -31,7 +31,7 @@
             <div class="relative z-10 text-center px-4">
                 <div class="mb-6 flex justify-center">
                     <img
-                        src="{{ asset('images/Clogo.png') }}"
+                        src="{{ asset('images/Clogo-login.png') }}"
                         alt="Control Internet"
                         class="h-20 md:h-24 w-auto object-contain drop-shadow-2xl"
                     >
