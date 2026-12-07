@@ -123,7 +123,7 @@ class TecnicoController extends Controller
             'mac' => strlen($macLimpia) === 12 ? implode(':', str_split($macLimpia, 2)) : ($macEscrita ?: null),
             'ip' => trim((string) $request->input('ip')) ?: null,
             'coordenadas' => trim((string) $request->input('coordenadas')) ?: null,
-            'instalador_id' => $request->input('instalador_id') ?: null,
+            'instaladores' => array_values(array_filter((array) $request->input('instaladores', []))),
         ];
 
         $datos = Validator::make($normalizados, [
@@ -135,7 +135,8 @@ class TecnicoController extends Controller
                     $fallar('Escribe la ubicación como latitud, longitud (ej. 21.123456, -101.654321).');
                 }
             }],
-            'instalador_id' => ['required', 'integer', 'exists:instaladores,id'],
+            'instaladores' => ['required', 'array', 'min:1'],
+            'instaladores.*' => ['integer', 'distinct', 'exists:instaladores,id'],
         ], [
             'numero_servicio.required' => 'Escribe el número de servicio del cliente.',
             'numero_servicio.integer' => 'El número de servicio solo lleva dígitos.',
@@ -144,24 +145,25 @@ class TecnicoController extends Controller
             'mac.regex' => 'La MAC debe tener 12 caracteres entre 0-9 y A-F.',
             'ip.ip' => 'La IP no es válida.',
             'coordenadas.required' => 'Pega las coordenadas o elígelas en el mapa.',
-            'instalador_id.required' => 'Elige quién hizo la instalación.',
-            'instalador_id.exists' => 'Elige quién hizo la instalación.',
+            'instaladores.required' => 'Elige quién hizo la instalación.',
+            'instaladores.*.exists' => 'Alguien de la lista ya no existe. Vuelve a elegir.',
         ])->validate();
 
         $cliente = Usuario::where('numero_servicio', $datos['numero_servicio'])->firstOrFail();
-        $instalador = Instalador::findOrFail($datos['instalador_id']);
+        $instaladores = Instalador::whereIn('id', $datos['instaladores'])->orderBy('nombre')->get(['id', 'nombre']);
         [$lat, $lng] = $this->parsearCoordenadas($datos['coordenadas']);
 
-        DB::transaction(function () use ($cliente, $instalador, $datos, $lat, $lng, $request) {
-            Instalacion::create([
+        DB::transaction(function () use ($cliente, $instaladores, $datos, $lat, $lng, $request) {
+            $instalacion = Instalacion::create([
                 'usuario_id' => $cliente->id,
                 'mac' => $datos['mac'],
                 'ip' => $datos['ip'],
                 'coordenadas' => sprintf('%.6f,%.6f', $lat, $lng),
-                'instalador_id' => $instalador->id,
-                'instalador' => $instalador->nombre,
+                // Nombres como texto: se conservan aunque después se quite a alguien de la lista.
+                'instalador' => $instaladores->pluck('nombre')->implode(', '),
                 'registrado_por' => $request->user()->id,
             ]);
+            $instalacion->instaladores()->attach($instaladores->pluck('id'));
 
             // Si no se escribió IP, el cliente conserva la que ya tenía.
             $this->actualizarRedCliente($cliente, $datos['ip'] ?? $cliente->ip, $datos['mac']);

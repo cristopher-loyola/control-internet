@@ -17,6 +17,6 @@ class Instalador extends Model
 
     public function instalaciones()
     {
-        return $this->hasMany(Instalacion::class, 'instalador_id');
+        return $this->belongsToMany(Instalacion::class, 'instalacion_instalador');
     }
 }

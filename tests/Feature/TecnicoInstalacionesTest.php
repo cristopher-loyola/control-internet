@@ -17,6 +17,7 @@ class TecnicoInstalacionesTest extends TestCase
         $tecnico = User::factory()->create(['role' => 'tecnico']);
         $cliente = Usuario::factory()->create(['numero_servicio' => 5501, 'mac' => null, 'ip' => '10.0.0.1']);
         $instalador = Instalador::create(['nombre' => 'Instalador Prueba']);
+        $ayudante = Instalador::create(['nombre' => 'Ayudante Prueba']);
 
         $this->actingAs($tecnico)
             ->post(route('tecnico.instalaciones.store'), [
@@ -24,7 +25,7 @@ class TecnicoInstalacionesTest extends TestCase
                 'mac' => 'a1b2c3d4e5f6',
                 'ip' => '10.0.0.25',
                 'coordenadas' => '21.1234567, -101.6543210',
-                'instalador_id' => $instalador->id,
+                'instaladores' => [$instalador->id, $ayudante->id],
             ])
             ->assertRedirect(route('tecnico.instalaciones.index'))
             ->assertSessionHasNoErrors();
@@ -34,12 +35,13 @@ class TecnicoInstalacionesTest extends TestCase
             'mac' => 'A1:B2:C3:D4:E5:F6',
             'ip' => '10.0.0.25',
             'coordenadas' => '21.123457,-101.654321',
-            'instalador_id' => $instalador->id,
-            'instalador' => 'Instalador Prueba',
+            'instalador' => 'Ayudante Prueba, Instalador Prueba',
             'registrado_por' => $tecnico->id,
         ]);
         $this->assertDatabaseHas('usuarios', ['id' => $cliente->id, 'mac' => 'A1:B2:C3:D4:E5:F6', 'ip' => '10.0.0.25']);
         $this->assertDatabaseHas('usuarios_historial', ['usuario_original_id' => $cliente->id, 'accion' => 'Actualizado']);
+        $instalacion = \App\Models\Instalacion::where('usuario_id', $cliente->id)->firstOrFail();
+        $this->assertEqualsCanonicalizing([$instalador->id, $ayudante->id], $instalacion->instaladores()->pluck('instaladores.id')->all());
     }
 
     public function test_sin_ip_el_cliente_conserva_la_que_tenia(): void
@@ -53,7 +55,7 @@ class TecnicoInstalacionesTest extends TestCase
             'mac' => 'AA:BB:CC:DD:EE:FF',
             'ip' => '',
             'coordenadas' => '21.1, -101.6',
-            'instalador_id' => $instalador->id,
+            'instaladores' => [$instalador->id],
         ])->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('instalaciones', ['usuario_id' => $cliente->id, 'ip' => null]);
@@ -71,10 +73,10 @@ class TecnicoInstalacionesTest extends TestCase
                 'mac' => 'ZZ12',
                 'ip' => '300.1.1.1',
                 'coordenadas' => '500, 20',
-                'instalador_id' => '',
+                'instaladores' => [],
             ])
             ->assertRedirect(route('tecnico.instalaciones.index'))
-            ->assertSessionHasErrors(['numero_servicio', 'mac', 'ip', 'coordenadas', 'instalador_id']);
+            ->assertSessionHasErrors(['numero_servicio', 'mac', 'ip', 'coordenadas', 'instaladores']);
 
         $this->assertDatabaseCount('instalaciones', 0);
     }
@@ -113,12 +115,13 @@ class TecnicoInstalacionesTest extends TestCase
             'numero_servicio' => '5504',
             'mac' => 'AA:BB:CC:DD:EE:01',
             'coordenadas' => '21.1, -101.6',
-            'instalador_id' => $instalador->id,
+            'instaladores' => [$instalador->id],
         ])->assertSessionHasNoErrors();
 
         $this->actingAs($tecnico)->deleteJson(route('tecnico.instalaciones.instaladores.destroy', $instalador->id))->assertOk();
 
-        $this->assertDatabaseHas('instalaciones', ['usuario_id' => $cliente->id, 'instalador_id' => null, 'instalador' => 'Instalador Tres']);
+        $this->assertDatabaseHas('instalaciones', ['usuario_id' => $cliente->id, 'instalador' => 'Instalador Tres']);
+        $this->assertDatabaseCount('instalacion_instalador', 0);
     }
 
     public function test_otros_perfiles_no_pueden_entrar(): void

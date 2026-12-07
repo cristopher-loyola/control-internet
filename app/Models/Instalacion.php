@@ -18,7 +18,6 @@ class Instalacion extends Model
         'fecha_contratacion',
         'descripcion',
         'coordenadas',
-        'instalador_id',
         'instalador',
         'registrado_por',
         'foto',
@@ -29,8 +28,11 @@ class Instalacion extends Model
         return $this->belongsTo(Usuario::class, 'usuario_id');
     }
 
-    public function instaladorAsignado()
+    /**
+     * Personas que hicieron la instalación (puede ser más de una).
+     */
+    public function instaladores()
     {
-        return $this->belongsTo(Instalador::class, 'instalador_id');
+        return $this->belongsToMany(Instalador::class, 'instalacion_instalador');
     }
 }

@@ -27,7 +27,7 @@
                       'urlCliente' => route('tecnico.instalaciones.cliente'),
                       'errorNumero' => $errors->has('numero_servicio'),
                       'instaladores' => $instaladores,
-                      'instaladorId' => old('instalador_id', ''),
+                      'instaladoresElegidos' => array_map('strval', (array) old('instaladores', [])),
                       'urlInstaladores' => url('tecnico/instalaciones/instaladores'),
                   ]))"
                   x-on:input="$event.target.classList.remove('is-invalid')"
@@ -54,8 +54,8 @@
                 {{-- MAC --}}
                 <div class="inst-campo">
                     <label for="mac" class="inst-label">MAC</label>
-                    <input type="text" id="mac" name="mac" value="{{ old('mac') }}" autocomplete="off" autocapitalize="characters" spellcheck="false"
-                           x-on:blur="$el.value = formatearMac($el.value)"
+                    <input type="text" id="mac" name="mac" value="{{ old('mac') }}" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="17"
+                           x-on:input="formatearMac($el)"
                            class="form-control inst-mono @error('mac') is-invalid @enderror" placeholder="AA:BB:CC:DD:EE:FF" required>
                     @error('mac')
                         <div class="invalid-feedback">{{ $message }}</div>
@@ -134,18 +134,20 @@
                 {{-- Instalador --}}
                 <div class="inst-campo">
                     <div class="inst-label-fila">
-                        <label for="instalador_id" class="inst-label">Instaló</label>
+                        <span id="instalo-titulo" class="inst-label">Instaló <span class="inst-opcional">puedes elegir varios</span></span>
                         <button type="button" class="inst-enlace" x-on:click="abrirInstaladores()">Editar lista</button>
                     </div>
-                    <select id="instalador_id" name="instalador_id" x-model="instaladorId" class="form-select @error('instalador_id') is-invalid @enderror">
-                        <option value="">Selecciona…</option>
+                    <div class="inst-checks" role="group" aria-labelledby="instalo-titulo" x-show="instaladores.length > 0">
                         <template x-for="i in instaladores" :key="i.id">
-                            <option x-bind:value="String(i.id)" x-bind:selected="String(i.id) === instaladorId" x-text="i.nombre"></option>
+                            <label class="inst-check">
+                                <input type="checkbox" name="instaladores[]" class="form-check-input" x-bind:value="String(i.id)" x-model="instaladoresElegidos">
+                                <span x-text="i.nombre"></span>
+                            </label>
                         </template>
-                    </select>
-                    @error('instalador_id')
-                        <div class="invalid-feedback">{{ $message }}</div>
-                    @enderror
+                    </div>
+                    @if ($errors->has('instaladores') || $errors->has('instaladores.*'))
+                        <p class="inst-ayuda inst-error" x-show="instaladoresElegidos.length === 0">{{ $errors->first('instaladores') ?: $errors->first('instaladores.*') }}</p>
+                    @endif
                     <p class="inst-ayuda" x-show="instaladores.length === 0" x-cloak>La lista está vacía. Agrega a quien instala con «Editar lista».</p>
                 </div>
 
@@ -214,6 +216,11 @@
         #instalaciones-view .inst-label-fila { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
         #instalaciones-view .inst-enlace { padding: 0; border: 0; background: none; font-size: 0.8125rem; color: #15803d; text-decoration: underline; text-underline-offset: 2px; }
         #instalaciones-view .inst-enlace:hover { color: #166534; }
+        #instalaciones-view .inst-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 0 1rem; padding: 0.375rem 0.875rem; border: 1px solid #dee2e6; border-radius: 0.375rem; }
+        #instalaciones-view .inst-check { display: flex; align-items: center; gap: 0.5rem; margin: 0; padding: 0.4375rem 0; font-size: 0.9375rem; color: #1f2937; cursor: pointer; }
+        #instalaciones-view .inst-check .form-check-input { flex: none; margin: 0; cursor: pointer; }
+        #instalaciones-view .inst-check .form-check-input:checked { background-color: #15803d; border-color: #15803d; }
+        #instalaciones-view .inst-check .form-check-input:focus { border-color: #15803d; box-shadow: 0 0 0 0.2rem rgba(21, 128, 61, 0.2); }
 
         /* Ventana de instaladores */
         #instalaciones-view .lista-modal { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(17, 24, 39, 0.45); }
@@ -294,7 +301,7 @@
                 temporal: null, // [lat, lng] marcado en la ventana, aún sin confirmar
                 errorFormato: false,
                 instaladores: Array.isArray(inicial.instaladores) ? inicial.instaladores : [],
-                instaladorId: String(inicial.instaladorId ?? ''),
+                instaladoresElegidos: Array.isArray(inicial.instaladoresElegidos) ? inicial.instaladoresElegidos : [],
                 listaAbierta: false,
                 nuevoInstalador: '',
                 errorLista: '',
@@ -376,9 +383,16 @@
                     }
                 },
 
-                formatearMac(valor) {
-                    const limpia = valor.replace(/[^0-9a-f]/gi, '').toUpperCase();
-                    return limpia.length === 12 ? limpia.match(/.{2}/g).join(':') : valor.trim();
+                // Mientras se escribe: solo 0-9 y A-F, en mayúsculas, con ":" cada dos caracteres (AA:BB:CC:DD:EE:FF).
+                formatearMac(el) {
+                    const hexAntesDelCursor = el.value.slice(0, el.selectionStart ?? el.value.length).replace(/[^0-9a-f]/gi, '').length;
+                    const hex = el.value.replace(/[^0-9a-f]/gi, '').toUpperCase().slice(0, 12);
+                    const nuevo = (hex.match(/.{1,2}/g) || []).join(':');
+                    if (nuevo === el.value) return;
+                    el.value = nuevo;
+                    const n = Math.min(hexAntesDelCursor, hex.length);
+                    const cursor = n + Math.max(0, Math.floor((n - 1) / 2)); // cuenta los ":" que quedan antes
+                    el.setSelectionRange(cursor, cursor);
                 },
 
                 abrirMapa() {
@@ -462,8 +476,7 @@
                     try {
                         const { instalador } = await this.pedirLista(inicial.urlInstaladores, { method: 'POST', body: JSON.stringify({ nombre }) });
                         this.instaladores = [...this.instaladores, instalador].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-                        this.instaladorId = String(instalador.id); // queda elegido en «Instaló»
-                        document.getElementById('instalador_id').classList.remove('is-invalid');
+                        this.instaladoresElegidos = [...this.instaladoresElegidos, String(instalador.id)]; // queda marcado en «Instaló»
                         this.errorLista = '';
                     } catch (e) {
                         if (!this.nuevoInstalador) this.nuevoInstalador = nombre; // regresa el texto para corregirlo
@@ -480,7 +493,7 @@
                     try {
                         await this.pedirLista(`${inicial.urlInstaladores}/${instalador.id}`, { method: 'DELETE' });
                         this.instaladores = this.instaladores.filter((i) => i.id !== instalador.id);
-                        if (this.instaladorId === String(instalador.id)) this.instaladorId = '';
+                        this.instaladoresElegidos = this.instaladoresElegidos.filter((id) => id !== String(instalador.id));
                         this.errorLista = '';
                     } catch (e) {
                         this.errorLista = e.message;
