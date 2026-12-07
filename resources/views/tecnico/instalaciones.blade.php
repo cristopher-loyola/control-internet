@@ -303,12 +303,13 @@
                     {{-- Celular: tarjetas --}}
                     <div class="sm:hidden inst-tarjetas">
                         @foreach ($registradas as $r)
-                            <article class="inst-tarjeta">
+                            <article class="inst-tarjeta {{ $r->enEspera() ? 'inst-fila-espera' : '' }}">
                                 <div class="inst-tarjeta-top">
                                     <div class="inst-cliente-celda">
                                         <span class="inst-num">{{ $r->numeroServicio() ?? '—' }}</span>
                                         @if ($r->enEspera())
-                                            <span class="inst-nombre inst-espera">En espera de registro</span>
+                                            <span class="inst-estado-espera">En espera</span>
+                                            <span class="inst-sub">Aún no está en Clientes</span>
                                         @else
                                             <span class="inst-nombre">{{ $r->usuario?->nombre_cliente ?? 'Cliente no encontrado' }}</span>
                                         @endif
@@ -347,15 +348,16 @@
                             </thead>
                             <tbody>
                                 @foreach ($registradas as $r)
-                                    <tr>
+                                    <tr @class(['inst-fila-espera' => $r->enEspera()])>
                                         <td class="whitespace-nowrap" title="Registrada el {{ $r->created_at?->format('d/m/Y H:i') }}@if ($r->registradoPor) por {{ $r->registradoPor->name }}@endif">
                                             <time datetime="{{ $ediciones[$r->id]['fecha'] }}">{{ $r->fechaInstalacionTexto() ?? '—' }}</time>
                                         </td>
                                         <td class="inst-col-cliente">
-                                            <span class="inst-num">{{ $r->numeroServicio() ?? '—' }}</span>
                                             @if ($r->enEspera())
-                                                <span class="inst-sub inst-espera">En espera de registro</span>
+                                                <span class="inst-num">{{ $r->numeroServicio() ?? '—' }} <span class="inst-estado-espera">En espera</span></span>
+                                                <span class="inst-sub">Aún no está en Clientes</span>
                                             @else
+                                                <span class="inst-num">{{ $r->numeroServicio() ?? '—' }}</span>
                                                 <span class="inst-sub">{{ $r->usuario?->nombre_cliente ?? 'Cliente no encontrado' }}</span>
                                             @endif
                                         </td>
@@ -457,7 +459,11 @@
         #instalaciones-view .inst-tabla tbody tr:last-child td { border-bottom: 0; }
         #instalaciones-view .inst-tabla tbody tr:hover { background: #f9fafb; }
         #instalaciones-view .inst-col-cliente { min-width: 10rem; }
-        #instalaciones-view .inst-espera { color: #b45309; }
+        /* En espera de registro: barra roja y estado en texto, igual que «Por cortar» en Cortes */
+        #instalaciones-view tr.inst-fila-espera > td:first-child { box-shadow: inset 4px 0 0 #ef4444; }
+        #instalaciones-view .inst-tarjeta.inst-fila-espera { box-shadow: inset 4px 0 0 #ef4444; }
+        #instalaciones-view .inst-estado-espera { margin-left: 0.375rem; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; color: #dc2626; }
+        #instalaciones-view .inst-cliente-celda .inst-estado-espera { margin-left: 0; }
         #instalaciones-view .inst-instalo { min-width: 7rem; }
         #instalaciones-view .inst-num { display: block; font-weight: 600; color: #111827; font-variant-numeric: tabular-nums; }
         #instalaciones-view .inst-sub { display: block; margin-top: 0.125rem; font-size: 0.8125rem; color: #6b7280; }
