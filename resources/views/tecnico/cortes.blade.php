@@ -46,12 +46,10 @@
                             <div>
                                 <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
                                     <span class="font-bold text-sm">{{ $u->numero_servicio }}</span>
-                                    @include('tecnico.partials.chip-corte', ['noCortar' => $u->pagado_mes])
+                                    @include('tecnico.partials.estado-corte', ['noCortar' => $u->pagado_mes])
                                 </div>
                                 <div class="text-xs opacity-70">{{ $u->nombre_cliente }}</div>
-                                <span class="inline-flex items-center px-2 py-0.5 mt-1 rounded-full text-[11px] font-semibold {{ $u->pago_al_corriente ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }}">
-                                    {{ $u->pago_label }}
-                                </span>
+                                @include('tecnico.partials.estado-pago', ['u' => $u])
                             </div>
                             <div class="text-xs opacity-70">{{ $u->zona ?? '-' }}</div>
                         </div>
@@ -116,12 +114,10 @@
                                 <td class="px-4 py-3">
                                     <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
                                         <span class="font-bold">{{ $u->numero_servicio }}</span>
-                                        @include('tecnico.partials.chip-corte', ['noCortar' => $u->pagado_mes])
+                                        @include('tecnico.partials.estado-corte', ['noCortar' => $u->pagado_mes])
                                     </div>
                                     <div class="text-xs opacity-70">{{ $u->nombre_cliente }}</div>
-                                    <span class="inline-flex items-center px-2 py-0.5 mt-1 rounded-full text-[11px] font-semibold {{ $u->pago_al_corriente ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }}">
-                                        {{ $u->pago_label }}
-                                    </span>
+                                    @include('tecnico.partials.estado-pago', ['u' => $u])
                                 </td>
                                 <td class="px-4 py-3 whitespace-nowrap text-sm">{{ $u->zona ?? '-' }}</td>
                                 <td class="px-4 py-3 whitespace-nowrap text-sm">
@@ -345,10 +341,14 @@
         /* Tarjetas (celular): sombra interior en vez de border-left, porque .border de Bootstrap lleva !important */
         #cortes-view div.corte-ok { box-shadow: inset 4px 0 0 #22c55e; }
         #cortes-view div.corte-pendiente { box-shadow: inset 4px 0 0 #ef4444; }
-        #cortes-view .chip-corte { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.125rem 0.5rem; border-radius: 9999px; font-size: 11px; font-weight: 600; line-height: 1.4; white-space: nowrap; }
-        #cortes-view .chip-corte svg { width: 0.75rem; height: 0.75rem; flex-shrink: 0; }
-        #cortes-view .chip-corte.ok { background-color: #dcfce7; color: #166534; }
-        #cortes-view .chip-corte.pendiente { background-color: #fee2e2; color: #b91c1c; }
+        /* Estado y pago en texto plano: sin pastillas ni iconos, el color lleva la información */
+        #cortes-view .estado-corte { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; }
+        #cortes-view .estado-corte.ok { color: #15803d; }
+        #cortes-view .estado-corte.pendiente { color: #dc2626; }
+        #cortes-view .estado-pago { margin-top: 0.25rem; font-size: 0.75rem; color: #6b7280; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        #cortes-view .estado-pago.ok { color: #15803d; }
+        #cortes-view .estado-pago .sep { margin: 0 0.375rem; color: #d1d5db; }
+        #cortes-view .estado-pago .monto { color: #b91c1c; font-weight: 600; }
 
         @media (max-width: 640px) {
             .max-w-7xl { padding-left: 0.75rem; padding-right: 0.75rem; }
