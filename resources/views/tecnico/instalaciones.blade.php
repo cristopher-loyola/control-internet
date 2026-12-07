@@ -431,9 +431,11 @@
         #instalaciones-view .inst-sep { margin: 0 0.375rem; color: #d1d5db; }
         #instalaciones-view .inst-error { color: #b91c1c; }
 
-        #instalaciones-view .inst-previa { margin-top: 0.5rem; padding: 0.5rem 0.75rem; border: 1px solid #fde68a; border-radius: 0.375rem; background: #fffbeb; color: #92400e; font-size: 0.8125rem; }
+        /* Ya tiene instalación: aviso en rojo suave */
+        #instalaciones-view .inst-previa { margin-top: 0.5rem; padding: 0.5rem 0.75rem; border: 1px solid #fecaca; border-radius: 0.375rem; background: #fef2f2; color: #b91c1c; font-size: 0.8125rem; }
         #instalaciones-view .inst-previa .inst-enlace { margin-left: 0.25rem; color: inherit; font-weight: 500; }
-        #instalaciones-view .inst-previa-nota { margin-top: 0.125rem; color: #a16207; }
+        #instalaciones-view .inst-previa .inst-enlace:hover { color: #991b1b; }
+        #instalaciones-view .inst-previa-nota { margin-top: 0.125rem; color: #6b7280; }
         #instalaciones-view .inst-label-fila { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
         #instalaciones-view .inst-enlace { padding: 0; border: 0; background: none; font-size: 0.8125rem; color: #15803d; text-decoration: underline; text-underline-offset: 2px; }
         #instalaciones-view .inst-enlace:hover { color: #166534; }
