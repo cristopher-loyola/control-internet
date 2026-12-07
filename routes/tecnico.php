@@ -21,6 +21,8 @@ Route::middleware(['auth', 'role:tecnico'])
         Route::get('/instalaciones', [TecnicoController::class, 'instalaciones'])->name('instalaciones.index');
         Route::get('/instalaciones/cliente', [TecnicoController::class, 'instalacionesCliente'])->name('instalaciones.cliente');
         Route::post('/instalaciones', [TecnicoController::class, 'instalacionesStore'])->name('instalaciones.store');
+        Route::post('/instalaciones/instaladores', [TecnicoController::class, 'instaladoresStore'])->name('instalaciones.instaladores.store');
+        Route::delete('/instalaciones/instaladores/{id}', [TecnicoController::class, 'instaladoresDestroy'])->whereNumber('id')->name('instalaciones.instaladores.destroy');
 
         // Módulo de Cortes (para perfil tecnico)
         Route::get('/cortes', [CortesController::class, 'index'])->name('cortes.index');

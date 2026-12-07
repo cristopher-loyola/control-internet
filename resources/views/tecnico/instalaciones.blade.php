@@ -26,6 +26,9 @@
                       'coordenadas' => old('coordenadas', ''),
                       'urlCliente' => route('tecnico.instalaciones.cliente'),
                       'errorNumero' => $errors->has('numero_servicio'),
+                      'instaladores' => $instaladores,
+                      'instaladorId' => old('instalador_id', ''),
+                      'urlInstaladores' => url('tecnico/instalaciones/instaladores'),
                   ]))"
                   x-on:input="$event.target.classList.remove('is-invalid')"
                   x-on:change="$event.target.classList.remove('is-invalid')"
@@ -130,19 +133,62 @@
 
                 {{-- Instalador --}}
                 <div class="inst-campo">
-                    <label for="cortador_id" class="inst-label">Instaló</label>
-                    <select id="cortador_id" name="cortador_id" class="form-select @error('cortador_id') is-invalid @enderror" required>
+                    <div class="inst-label-fila">
+                        <label for="instalador_id" class="inst-label">Instaló</label>
+                        <button type="button" class="inst-enlace" x-on:click="abrirInstaladores()">Editar lista</button>
+                    </div>
+                    <select id="instalador_id" name="instalador_id" x-model="instaladorId" class="form-select @error('instalador_id') is-invalid @enderror">
                         <option value="">Selecciona…</option>
-                        @foreach ($cortadores as $c)
-                            <option value="{{ $c->id }}" @selected((string) old('cortador_id') === (string) $c->id)>{{ $c->nombre }}</option>
-                        @endforeach
+                        <template x-for="i in instaladores" :key="i.id">
+                            <option x-bind:value="String(i.id)" x-bind:selected="String(i.id) === instaladorId" x-text="i.nombre"></option>
+                        </template>
                     </select>
-                    @error('cortador_id')
+                    @error('instalador_id')
                         <div class="invalid-feedback">{{ $message }}</div>
                     @enderror
-                    @if ($cortadores->isEmpty())
-                        <p class="inst-ayuda">La lista está vacía. Agrega personas en Cortes › Configurar cortadores.</p>
-                    @endif
+                    <p class="inst-ayuda" x-show="instaladores.length === 0" x-cloak>La lista está vacía. Agrega a quien instala con «Editar lista».</p>
+                </div>
+
+                {{-- Ventana para editar la lista de instaladores --}}
+                <div x-show="listaAbierta" x-cloak x-transition.opacity
+                     x-on:click.self="listaAbierta = false"
+                     x-on:keydown.escape.window="listaAbierta = false"
+                     class="lista-modal">
+                    <div class="lista-panel" role="dialog" aria-modal="true" aria-labelledby="instaladores-titulo">
+                        <div class="mapa-header">
+                            <div>
+                                <h3 id="instaladores-titulo" class="mapa-titulo">Instaladores</h3>
+                                <p class="mapa-sub">Personas que aparecen en «Instaló».</p>
+                            </div>
+                            <button type="button" class="mapa-cerrar" x-on:click="listaAbierta = false" aria-label="Cerrar">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                            </button>
+                        </div>
+                        <div class="lista-cuerpo">
+                            <label for="nuevo-instalador" class="inst-label">Agregar instalador</label>
+                            <div class="lista-agregar">
+                                <input type="text" id="nuevo-instalador" x-ref="nuevoInstalador" x-model="nuevoInstalador" maxlength="100" autocomplete="off"
+                                       x-on:keydown.enter.prevent="agregarInstalador()" x-on:input="errorLista = ''"
+                                       class="form-control" placeholder="Nombre">
+                                <button type="button" class="btn btn-success" x-on:click="agregarInstalador()" x-bind:disabled="!nuevoInstalador.trim()">Añadir</button>
+                            </div>
+                            <p class="inst-ayuda inst-error" x-show="errorLista" x-text="errorLista" x-cloak></p>
+
+                            <div class="lista-items">
+                                <template x-for="i in instaladores" :key="i.id">
+                                    <div class="lista-item">
+                                        <span x-text="i.nombre"></span>
+                                        <button type="button" class="lista-quitar" x-on:click="quitarInstalador(i)" x-bind:disabled="guardandoLista"
+                                                x-bind:title="'Quitar a ' + i.nombre" x-bind:aria-label="'Quitar a ' + i.nombre">
+                                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                        </button>
+                                    </div>
+                                </template>
+                                <p class="lista-vacia" x-show="instaladores.length === 0">Aún no hay instaladores. Agrega el primero arriba.</p>
+                            </div>
+                            <p class="inst-ayuda">Quitar a alguien no cambia las instalaciones que ya registró.</p>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="inst-acciones">
@@ -164,6 +210,24 @@
         #instalaciones-view .inst-cliente { color: #374151; }
         #instalaciones-view .inst-sep { margin: 0 0.375rem; color: #d1d5db; }
         #instalaciones-view .inst-error { color: #b91c1c; }
+
+        #instalaciones-view .inst-label-fila { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+        #instalaciones-view .inst-enlace { padding: 0; border: 0; background: none; font-size: 0.8125rem; color: #15803d; text-decoration: underline; text-underline-offset: 2px; }
+        #instalaciones-view .inst-enlace:hover { color: #166534; }
+
+        /* Ventana de instaladores */
+        #instalaciones-view .lista-modal { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(17, 24, 39, 0.45); }
+        #instalaciones-view .lista-panel { width: 100%; max-width: 28rem; max-height: calc(100vh - 2rem); overflow: hidden; display: flex; flex-direction: column; background: #fff; border-radius: 0.75rem; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.12); }
+        #instalaciones-view .lista-cuerpo { padding: 1rem 1.25rem 1.25rem; overflow-y: auto; }
+        #instalaciones-view .lista-agregar { display: flex; gap: 0.5rem; }
+        #instalaciones-view .lista-agregar .btn { flex: none; font-size: 0.875rem; }
+        #instalaciones-view .lista-items { margin-top: 1rem; max-height: 16rem; overflow-y: auto; border: 1px solid #e5e7eb; border-radius: 0.5rem; }
+        #instalaciones-view .lista-item { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.5rem 0.5rem 0.5rem 0.875rem; font-size: 0.875rem; color: #1f2937; }
+        #instalaciones-view .lista-item + .lista-item { border-top: 1px solid #f3f4f6; }
+        #instalaciones-view .lista-quitar { display: inline-flex; padding: 0.375rem; border: 0; border-radius: 0.375rem; background: none; color: #9ca3af; }
+        #instalaciones-view .lista-quitar:hover { color: #b91c1c; background: #fef2f2; }
+        #instalaciones-view .lista-quitar svg { width: 1.125rem; height: 1.125rem; }
+        #instalaciones-view .lista-vacia { margin: 0; padding: 1.25rem 1rem; text-align: center; font-size: 0.8125rem; color: #6b7280; }
 
         /* Ventana del mapa */
         #instalaciones-view .mapa-modal { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(17, 24, 39, 0.45); }
@@ -229,6 +293,12 @@
                 mapaAbierto: false,
                 temporal: null, // [lat, lng] marcado en la ventana, aún sin confirmar
                 errorFormato: false,
+                instaladores: Array.isArray(inicial.instaladores) ? inicial.instaladores : [],
+                instaladorId: String(inicial.instaladorId ?? ''),
+                listaAbierta: false,
+                nuevoInstalador: '',
+                errorLista: '',
+                guardandoLista: false,
                 capa: localStorage.getItem('instalaciones.capa') === 'satelite' ? 'satelite' : 'mapa',
                 enviando: false,
                 peticion: 0,
@@ -365,6 +435,58 @@
                     capas[nombre].addTo(mapa);
                     this.capa = nombre;
                     try { localStorage.setItem('instalaciones.capa', nombre); } catch (e) {}
+                },
+
+                abrirInstaladores() {
+                    this.errorLista = '';
+                    this.listaAbierta = true;
+                    this.$nextTick(() => this.$refs.nuevoInstalador.focus());
+                },
+
+                async pedirLista(url, opciones) {
+                    const token = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+                    const r = await fetch(url, {
+                        ...opciones,
+                        headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': token },
+                    });
+                    const datos = await r.json().catch(() => ({}));
+                    if (!r.ok) throw new Error(datos.errors?.nombre?.[0] || 'No se pudo guardar. Intenta de nuevo.');
+                    return datos;
+                },
+
+                async agregarInstalador() {
+                    const nombre = this.nuevoInstalador.trim();
+                    if (!nombre || this.guardandoLista) return;
+                    this.guardandoLista = true;
+                    this.nuevoInstalador = ''; // se vacía ya, para poder escribir el siguiente mientras se guarda
+                    try {
+                        const { instalador } = await this.pedirLista(inicial.urlInstaladores, { method: 'POST', body: JSON.stringify({ nombre }) });
+                        this.instaladores = [...this.instaladores, instalador].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+                        this.instaladorId = String(instalador.id); // queda elegido en «Instaló»
+                        document.getElementById('instalador_id').classList.remove('is-invalid');
+                        this.errorLista = '';
+                    } catch (e) {
+                        if (!this.nuevoInstalador) this.nuevoInstalador = nombre; // regresa el texto para corregirlo
+                        this.errorLista = e.message;
+                    } finally {
+                        this.guardandoLista = false;
+                        this.$nextTick(() => this.$refs.nuevoInstalador.focus());
+                    }
+                },
+
+                async quitarInstalador(instalador) {
+                    if (this.guardandoLista) return;
+                    this.guardandoLista = true;
+                    try {
+                        await this.pedirLista(`${inicial.urlInstaladores}/${instalador.id}`, { method: 'DELETE' });
+                        this.instaladores = this.instaladores.filter((i) => i.id !== instalador.id);
+                        if (this.instaladorId === String(instalador.id)) this.instaladorId = '';
+                        this.errorLista = '';
+                    } catch (e) {
+                        this.errorLista = e.message;
+                    } finally {
+                        this.guardandoLista = false;
+                    }
                 },
 
                 marcar(punto) {

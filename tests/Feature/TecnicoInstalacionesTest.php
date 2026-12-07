@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\Cortador;
+use App\Models\Instalador;
 use App\Models\User;
 use App\Models\Usuario;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -16,7 +16,7 @@ class TecnicoInstalacionesTest extends TestCase
     {
         $tecnico = User::factory()->create(['role' => 'tecnico']);
         $cliente = Usuario::factory()->create(['numero_servicio' => 5501, 'mac' => null, 'ip' => '10.0.0.1']);
-        $instalador = Cortador::create(['nombre' => 'Instalador Prueba']);
+        $instalador = Instalador::create(['nombre' => 'Instalador Prueba']);
 
         $this->actingAs($tecnico)
             ->post(route('tecnico.instalaciones.store'), [
@@ -24,7 +24,7 @@ class TecnicoInstalacionesTest extends TestCase
                 'mac' => 'a1b2c3d4e5f6',
                 'ip' => '10.0.0.25',
                 'coordenadas' => '21.1234567, -101.6543210',
-                'cortador_id' => $instalador->id,
+                'instalador_id' => $instalador->id,
             ])
             ->assertRedirect(route('tecnico.instalaciones.index'))
             ->assertSessionHasNoErrors();
@@ -34,7 +34,7 @@ class TecnicoInstalacionesTest extends TestCase
             'mac' => 'A1:B2:C3:D4:E5:F6',
             'ip' => '10.0.0.25',
             'coordenadas' => '21.123457,-101.654321',
-            'cortador_id' => $instalador->id,
+            'instalador_id' => $instalador->id,
             'instalador' => 'Instalador Prueba',
             'registrado_por' => $tecnico->id,
         ]);
@@ -46,14 +46,14 @@ class TecnicoInstalacionesTest extends TestCase
     {
         $tecnico = User::factory()->create(['role' => 'tecnico']);
         $cliente = Usuario::factory()->create(['numero_servicio' => 5502, 'ip' => '10.0.0.9']);
-        $instalador = Cortador::create(['nombre' => 'Instalador Dos']);
+        $instalador = Instalador::create(['nombre' => 'Instalador Dos']);
 
         $this->actingAs($tecnico)->post(route('tecnico.instalaciones.store'), [
             'numero_servicio' => '5502',
             'mac' => 'AA:BB:CC:DD:EE:FF',
             'ip' => '',
             'coordenadas' => '21.1, -101.6',
-            'cortador_id' => $instalador->id,
+            'instalador_id' => $instalador->id,
         ])->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('instalaciones', ['usuario_id' => $cliente->id, 'ip' => null]);
@@ -71,12 +71,54 @@ class TecnicoInstalacionesTest extends TestCase
                 'mac' => 'ZZ12',
                 'ip' => '300.1.1.1',
                 'coordenadas' => '500, 20',
-                'cortador_id' => '',
+                'instalador_id' => '',
             ])
             ->assertRedirect(route('tecnico.instalaciones.index'))
-            ->assertSessionHasErrors(['numero_servicio', 'mac', 'ip', 'coordenadas', 'cortador_id']);
+            ->assertSessionHasErrors(['numero_servicio', 'mac', 'ip', 'coordenadas', 'instalador_id']);
 
         $this->assertDatabaseCount('instalaciones', 0);
+    }
+
+    public function test_tecnico_agrega_y_quita_instaladores_sin_tocar_cortadores(): void
+    {
+        $tecnico = User::factory()->create(['role' => 'tecnico']);
+        $cortadoresAntes = \App\Models\Cortador::count();
+
+        $id = $this->actingAs($tecnico)
+            ->postJson(route('tecnico.instalaciones.instaladores.store'), ['nombre' => '  Juan   Pérez '])
+            ->assertOk()
+            ->assertJsonPath('instalador.nombre', 'Juan Pérez')
+            ->json('instalador.id');
+
+        $this->actingAs($tecnico)
+            ->postJson(route('tecnico.instalaciones.instaladores.store'), ['nombre' => 'Juan Pérez'])
+            ->assertStatus(422)
+            ->assertJsonPath('errors.nombre.0', 'Ese nombre ya está en la lista.');
+
+        $this->assertSame($cortadoresAntes, \App\Models\Cortador::count());
+
+        $this->actingAs($tecnico)
+            ->deleteJson(route('tecnico.instalaciones.instaladores.destroy', $id))
+            ->assertOk();
+        $this->assertDatabaseMissing('instaladores', ['id' => $id]);
+    }
+
+    public function test_quitar_instalador_conserva_su_nombre_en_instalaciones(): void
+    {
+        $tecnico = User::factory()->create(['role' => 'tecnico']);
+        $cliente = Usuario::factory()->create(['numero_servicio' => 5504]);
+        $instalador = Instalador::create(['nombre' => 'Instalador Tres']);
+
+        $this->actingAs($tecnico)->post(route('tecnico.instalaciones.store'), [
+            'numero_servicio' => '5504',
+            'mac' => 'AA:BB:CC:DD:EE:01',
+            'coordenadas' => '21.1, -101.6',
+            'instalador_id' => $instalador->id,
+        ])->assertSessionHasNoErrors();
+
+        $this->actingAs($tecnico)->deleteJson(route('tecnico.instalaciones.instaladores.destroy', $instalador->id))->assertOk();
+
+        $this->assertDatabaseHas('instalaciones', ['usuario_id' => $cliente->id, 'instalador_id' => null, 'instalador' => 'Instalador Tres']);
     }
 
     public function test_otros_perfiles_no_pueden_entrar(): void
@@ -84,6 +126,7 @@ class TecnicoInstalacionesTest extends TestCase
         $admin = User::factory()->create(['role' => 'admin']);
 
         $this->actingAs($admin)->get(route('tecnico.instalaciones.index'))->assertForbidden();
+        $this->actingAs($admin)->postJson(route('tecnico.instalaciones.instaladores.store'), ['nombre' => 'X'])->assertForbidden();
     }
 
     public function test_busqueda_de_cliente_por_numero(): void

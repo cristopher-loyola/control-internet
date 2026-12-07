@@ -18,7 +18,7 @@ class Instalacion extends Model
         'fecha_contratacion',
         'descripcion',
         'coordenadas',
-        'cortador_id',
+        'instalador_id',
         'instalador',
         'registrado_por',
         'foto',
@@ -29,8 +29,8 @@ class Instalacion extends Model
         return $this->belongsTo(Usuario::class, 'usuario_id');
     }
 
-    public function cortador()
+    public function instaladorAsignado()
     {
-        return $this->belongsTo(Cortador::class, 'cortador_id');
+        return $this->belongsTo(Instalador::class, 'instalador_id');
     }
 }

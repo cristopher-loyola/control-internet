@@ -8,6 +8,7 @@ use App\Models\Usuario;
 use App\Models\HistorialUsuario;
 use App\Models\Cortador;
 use App\Models\Instalacion;
+use App\Models\Instalador;
 use App\Services\MorosidadService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -52,9 +53,38 @@ class TecnicoController extends Controller
      */
     public function instalaciones()
     {
-        $cortadores = Cortador::orderBy('nombre')->get(['id', 'nombre']);
+        $instaladores = Instalador::orderBy('nombre')->get(['id', 'nombre']);
 
-        return view('tecnico.instalaciones', compact('cortadores'));
+        return view('tecnico.instalaciones', compact('instaladores'));
+    }
+
+    /**
+     * Agrega una persona a la lista de instaladores (ventana "Instaladores").
+     */
+    public function instaladoresStore(Request $request)
+    {
+        $request->merge(['nombre' => preg_replace('/\s+/', ' ', trim((string) $request->input('nombre')))]);
+        $request->validate([
+            'nombre' => ['required', 'string', 'max:100', 'unique:instaladores,nombre'],
+        ], [
+            'nombre.required' => 'Escribe un nombre.',
+            'nombre.max' => 'El nombre es demasiado largo.',
+            'nombre.unique' => 'Ese nombre ya está en la lista.',
+        ]);
+
+        $instalador = Instalador::create(['nombre' => $request->input('nombre')]);
+
+        return response()->json(['ok' => true, 'instalador' => $instalador->only(['id', 'nombre'])]);
+    }
+
+    /**
+     * Quita a alguien de la lista. Sus instalaciones conservan el nombre en `instalador`.
+     */
+    public function instaladoresDestroy(int $id)
+    {
+        Instalador::findOrFail($id)->delete();
+
+        return response()->json(['ok' => true]);
     }
 
     /**
@@ -93,7 +123,7 @@ class TecnicoController extends Controller
             'mac' => strlen($macLimpia) === 12 ? implode(':', str_split($macLimpia, 2)) : ($macEscrita ?: null),
             'ip' => trim((string) $request->input('ip')) ?: null,
             'coordenadas' => trim((string) $request->input('coordenadas')) ?: null,
-            'cortador_id' => $request->input('cortador_id') ?: null,
+            'instalador_id' => $request->input('instalador_id') ?: null,
         ];
 
         $datos = Validator::make($normalizados, [
@@ -105,7 +135,7 @@ class TecnicoController extends Controller
                     $fallar('Escribe la ubicación como latitud, longitud (ej. 21.123456, -101.654321).');
                 }
             }],
-            'cortador_id' => ['required', 'integer', 'exists:cortadores,id'],
+            'instalador_id' => ['required', 'integer', 'exists:instaladores,id'],
         ], [
             'numero_servicio.required' => 'Escribe el número de servicio del cliente.',
             'numero_servicio.integer' => 'El número de servicio solo lleva dígitos.',
@@ -114,22 +144,22 @@ class TecnicoController extends Controller
             'mac.regex' => 'La MAC debe tener 12 caracteres entre 0-9 y A-F.',
             'ip.ip' => 'La IP no es válida.',
             'coordenadas.required' => 'Pega las coordenadas o elígelas en el mapa.',
-            'cortador_id.required' => 'Elige quién hizo la instalación.',
-            'cortador_id.exists' => 'Elige quién hizo la instalación.',
+            'instalador_id.required' => 'Elige quién hizo la instalación.',
+            'instalador_id.exists' => 'Elige quién hizo la instalación.',
         ])->validate();
 
         $cliente = Usuario::where('numero_servicio', $datos['numero_servicio'])->firstOrFail();
-        $cortador = Cortador::findOrFail($datos['cortador_id']);
+        $instalador = Instalador::findOrFail($datos['instalador_id']);
         [$lat, $lng] = $this->parsearCoordenadas($datos['coordenadas']);
 
-        DB::transaction(function () use ($cliente, $cortador, $datos, $lat, $lng, $request) {
+        DB::transaction(function () use ($cliente, $instalador, $datos, $lat, $lng, $request) {
             Instalacion::create([
                 'usuario_id' => $cliente->id,
                 'mac' => $datos['mac'],
                 'ip' => $datos['ip'],
                 'coordenadas' => sprintf('%.6f,%.6f', $lat, $lng),
-                'cortador_id' => $cortador->id,
-                'instalador' => $cortador->nombre,
+                'instalador_id' => $instalador->id,
+                'instalador' => $instalador->nombre,
                 'registrado_por' => $request->user()->id,
             ]);
 
