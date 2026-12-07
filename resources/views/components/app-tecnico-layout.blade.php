@@ -14,7 +14,56 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
         <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
         <script src="//cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-        <style>[x-cloak]{display:none!important} aside a { text-decoration: none !important; }</style>
+        <script>
+            // Aplica el estado guardado del menú antes de pintar la página, para que no "brinque" al cargar.
+            (function () {
+                var html = document.documentElement;
+                try { if (localStorage.getItem('soporte.menu') === 'contraido') html.classList.add('sb-collapsed'); } catch (e) {}
+                html.classList.add('sb-preload');
+                window.addEventListener('load', function () {
+                    requestAnimationFrame(function () { html.classList.remove('sb-preload'); });
+                });
+            })();
+        </script>
+        <style>
+            [x-cloak]{display:none!important} aside a { text-decoration: none !important; }
+
+            /* ===== Menú lateral de Soporte Técnico =====
+               Las medidas van aquí y no con clases p-*, px-*, gap-* porque Bootstrap define esas
+               clases con !important y otros valores (px-3 = 16px, px-4 = 24px) y pisan a Tailwind.
+               Logo, avatar e iconos quedan centrados en el mismo eje (36px desde la orilla),
+               así no se mueven cuando el menú se contrae a 72px. */
+            .sb-brand { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: 1rem; border-bottom: 1px solid rgba(255,255,255,.1); }
+            .sb-brand-main { display: flex; align-items: center; gap: .75rem; min-width: 0; }
+            /* El fondo de Clogo6.png (#176535) es el mismo verde del menú (#166534): sin marco, se funde.
+               Se amplía la imagen dentro de la caja para que la "C" se vea grande. */
+            .sb-logo { width: 2.5rem; height: 2.5rem; flex-shrink: 0; overflow: hidden; }
+            .sb-logo img { display: block; width: 100%; height: 100%; object-fit: cover; transform: scale(1.35); }
+            .sb-user { display: flex; align-items: center; gap: .75rem; padding: 1rem; }
+            .sb-avatar { width: 2.5rem; height: 2.5rem; flex-shrink: 0; border-radius: 9999px; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 1.05rem; background: rgba(255,255,255,.15); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
+            .sb-nav { flex: 1; display: flex; flex-direction: column; gap: .25rem; padding: .25rem .75rem 1rem; overflow-y: auto; overflow-x: hidden; }
+            .sb-footer { display: flex; flex-direction: column; gap: .25rem; padding: .75rem; border-top: 1px solid rgba(255,255,255,.1); }
+            .sb-item { display: flex; align-items: center; gap: .75rem; width: 100%; height: 2.75rem; padding: 0 .875rem; border: 0; border-radius: .75rem; background: transparent; color: #f0fdf4; font-size: .875rem; font-weight: 500; text-align: left; white-space: nowrap; cursor: pointer; transition: background-color .15s, color .15s; }
+            .sb-item:hover { background: rgba(255,255,255,.1); color: #fff; }
+            .sb-item.is-active { background: #fff; color: #166534; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+            .sb-item:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+            .sb-item svg { width: 1.25rem; height: 1.25rem; flex-shrink: 0; }
+            .sb-item.sb-toggle { display: none; }
+            .sb-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+            /* Contraíble solo en escritorio: se angosta a una barra de iconos */
+            @media (min-width: 768px) {
+                .sb { width: 16rem; overflow: hidden; transition: width .3s cubic-bezier(.4, 0, .2, 1); }
+                .sb-item.sb-toggle { display: flex; }
+                .sb-label { transition: opacity .2s ease .1s; }
+                .sb-toggle-icon { transition: transform .3s cubic-bezier(.4, 0, .2, 1); }
+                html.sb-collapsed .sb { width: 4.5rem; }
+                html.sb-collapsed .sb-label { opacity: 0; pointer-events: none; transition-delay: 0s; }
+                html.sb-collapsed .sb-toggle-icon { transform: rotate(180deg); }
+            }
+            html.sb-preload .sb, html.sb-preload .sb * { transition: none !important; }
+            @media (prefers-reduced-motion: reduce) { .sb, .sb * { transition: none !important; } }
+        </style>
     </head>
     @php
         $usuario = auth()->user();
@@ -49,7 +98,17 @@
         ];
         $iconoSalir = 'M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1';
     @endphp
-    <body class="font-sans antialiased bg-gray-50" x-data="{ sidebarOpen: false }" x-on:keydown.escape.window="sidebarOpen = false">
+    <body class="font-sans antialiased bg-gray-50"
+          x-data="{
+              sidebarOpen: false,
+              contraido: document.documentElement.classList.contains('sb-collapsed'),
+              alternarMenu() {
+                  this.contraido = !this.contraido;
+                  document.documentElement.classList.toggle('sb-collapsed', this.contraido);
+                  try { localStorage.setItem('soporte.menu', this.contraido ? 'contraido' : 'abierto'); } catch (e) {}
+              }
+          }"
+          x-on:keydown.escape.window="sidebarOpen = false">
 
         {{-- Barra superior: solo celular --}}
         <header class="bg-green-800 text-white sticky top-0 z-50 md:hidden shadow">
@@ -85,14 +144,14 @@
             {{-- Cerrado en celular: fuera de pantalla y oculto (no se puede tabular a sus enlaces).
                  Se usa [visibility:...] y no "invisible"/"visible" porque Bootstrap define esas clases con !important. --}}
             <aside :class="{ '!translate-x-0 ![visibility:visible]': sidebarOpen }"
-                   class="fixed inset-y-0 left-0 z-[60] w-64 bg-green-800 text-white flex flex-col transform transition-[transform,visibility] duration-200 ease-out
+                   class="sb fixed inset-y-0 left-0 z-[60] w-64 bg-green-800 text-white flex flex-col transform transition-[transform,visibility] duration-200 ease-out
                           -translate-x-full [visibility:hidden] md:translate-x-0 md:[visibility:visible] md:sticky md:top-0 md:h-screen md:flex-shrink-0">
 
                 {{-- Marca de la sección --}}
-                <div class="flex items-center justify-between gap-2 px-4 py-4 border-b border-white/10">
-                    <div class="flex items-center gap-2 min-w-0">
-                        <img src="{{ asset('images/Clogo6.png') }}" class="h-8 w-auto object-contain" alt="Control Internet">
-                        <span class="font-semibold tracking-wide truncate">Soporte Técnico</span>
+                <div class="sb-brand">
+                    <div class="sb-brand-main">
+                        <span class="sb-logo"><img src="{{ asset('images/Clogo6.png') }}" alt="Control Internet"></span>
+                        <span class="sb-label font-semibold tracking-wide">Soporte Técnico</span>
                     </div>
                     <button type="button" x-on:click="sidebarOpen = false" class="md:hidden p-2 -mr-2 rounded-lg text-green-100 hover:bg-green-700 hover:text-white" aria-label="Cerrar menú">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -102,40 +161,50 @@
                 </div>
 
                 {{-- Usuario --}}
-                <div class="flex items-center gap-3 px-4 py-4">
-                    <div class="w-10 h-10 rounded-full bg-white/15 ring-1 ring-white/20 flex items-center justify-center font-semibold text-lg flex-shrink-0" aria-hidden="true">
-                        {{ $inicial }}
-                    </div>
-                    <div class="min-w-0 leading-tight">
+                <div class="sb-user">
+                    <div class="sb-avatar" aria-hidden="true">{{ $inicial }}</div>
+                    <div class="sb-label leading-tight">
                         <div class="font-medium text-sm truncate">{{ $usuario->name }}</div>
                         <div class="text-xs text-green-200 truncate">{{ $usuario->role_label }}</div>
                     </div>
                 </div>
 
-                <nav class="flex-1 px-3 pb-4 space-y-1 overflow-y-auto" aria-label="Menú de Soporte Técnico">
+                <nav class="sb-nav" aria-label="Menú de Soporte Técnico">
                     {{-- Inicio oculto: /tecnico redirige a Clientes --}}
                     @foreach ($menu as $item)
                         @php $activo = request()->routeIs($item['activo']); @endphp
                         <a href="{{ route($item['ruta']) }}"
                            @if ($activo) aria-current="page" @endif
-                           class="flex items-center gap-3 px-3 py-3 rounded-lg text-sm font-medium transition-colors
-                                  {{ $activo ? 'bg-white text-green-800 shadow-sm' : 'text-green-50 hover:bg-white/10 hover:text-white' }}">
-                            <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                           x-bind:title="contraido ? @js($item['texto']) : null"
+                           class="sb-item {{ $activo ? 'is-active' : '' }}">
+                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $item['icono'] }}"/>
                             </svg>
-                            <span>{{ $item['texto'] }}</span>
+                            <span class="sb-label">{{ $item['texto'] }}</span>
                         </a>
                     @endforeach
                 </nav>
 
-                <div class="p-3 border-t border-white/10">
+                <div class="sb-footer">
+                    {{-- Contraer / desplegar el menú (solo escritorio) --}}
+                    <button type="button" x-on:click="alternarMenu()"
+                            x-bind:aria-expanded="(!contraido).toString()"
+                            x-bind:title="contraido ? 'Desplegar menú' : 'Contraer menú'"
+                            aria-label="Contraer o desplegar el menú"
+                            class="sb-item sb-toggle">
+                        <svg class="sb-toggle-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"/>
+                        </svg>
+                        <span class="sb-label">Contraer menú</span>
+                    </button>
+
                     <form method="POST" action="{{ route('logout') }}" class="m-0">
                         @csrf
-                        <button type="submit" class="flex items-center gap-3 px-3 py-3 rounded-lg text-sm font-medium text-green-50 hover:bg-white/10 hover:text-white w-full transition-colors">
-                            <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <button type="submit" x-bind:title="contraido ? 'Cerrar sesión' : null" class="sb-item">
+                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $iconoSalir }}"/>
                             </svg>
-                            <span>Cerrar sesión</span>
+                            <span class="sb-label">Cerrar sesión</span>
                         </button>
                     </form>
                 </div>
