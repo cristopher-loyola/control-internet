@@ -2,9 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Models\Instalacion;
 use App\Models\Instalador;
 use App\Models\User;
 use App\Models\Usuario;
+use App\Services\InstalacionesClienteService;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -92,7 +95,7 @@ class TecnicoInstalacionesTest extends TestCase
         $this->actingAs($tecnico)
             ->from(route('tecnico.instalaciones.index'))
             ->post(route('tecnico.instalaciones.store'), [
-                'numero_servicio' => '999999',
+                'numero_servicio' => 'abc',
                 'fecha_instalacion' => now()->addDay()->toDateString(),
                 'mac' => 'ZZ12',
                 'ip' => '300.1.1.1',
@@ -451,5 +454,187 @@ class TecnicoInstalacionesTest extends TestCase
         $this->actingAs($tecnico)
             ->getJson(route('tecnico.instalaciones.cliente', ['numero' => 404404]))
             ->assertNotFound();
+    }
+
+    public function test_numero_que_aun_no_esta_en_clientes_queda_en_espera(): void
+    {
+        $tecnico = User::factory()->create(['role' => 'tecnico']);
+        $ana = Instalador::create(['nombre' => 'Ana Espera']);
+
+        $this->actingAs($tecnico)
+            ->post(route('tecnico.instalaciones.store'), [
+                'numero_servicio' => '7001',
+                'fecha_instalacion' => '2026-12-03',
+                'mac' => 'AA:00:00:00:70:01',
+                'ip' => '10.7.0.1',
+                'coordenadas' => '21.1, -101.6',
+                'instaladores' => [$ana->id],
+            ])
+            ->assertRedirect(route('tecnico.instalaciones.index'))
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('aviso_instalacion.detalle', '7001 · En espera de registro');
+
+        $this->assertDatabaseHas('instalaciones', ['usuario_id' => null, 'numero_servicio_pendiente' => 7001, 'mac' => 'AA:00:00:00:70:01']);
+
+        $this->actingAs($tecnico)->get(route('tecnico.instalaciones.index'))
+            ->assertOk()
+            ->assertSee('1 en total · 1 en espera de registro')
+            ->assertSee('7001')
+            ->assertSee('En espera de registro');
+
+        $this->actingAs($tecnico)->get(route('tecnico.instalaciones.index', ['buscar' => '7001']))
+            ->assertOk()
+            ->assertSee('AA:00:00:00:70:01');
+    }
+
+    public function test_al_dar_de_alta_el_cliente_se_une_la_instalacion_y_toma_la_mac_mas_reciente(): void
+    {
+        $tecnico = User::factory()->create(['role' => 'tecnico']);
+        $ana = Instalador::create(['nombre' => 'Ana Alta']);
+        $vieja = $this->registrar($tecnico, ['numero_servicio' => '7002', 'fecha_instalacion' => '2026-11-01', 'mac' => 'AA:00:00:00:70:21', 'ip' => '10.7.0.21', 'instaladores' => [$ana->id]]);
+        $nueva = $this->registrar($tecnico, ['numero_servicio' => '7002', 'fecha_instalacion' => '2026-12-02', 'mac' => 'AA:00:00:00:70:22', 'ip' => '10.7.0.22', 'instaladores' => [$ana->id]]);
+
+        // Rayón (o cualquier perfil) da de alta al cliente con ese número.
+        $cliente = Usuario::factory()->create(['numero_servicio' => 7002, 'mac' => null, 'ip' => null]);
+
+        $this->assertDatabaseHas('instalaciones', ['id' => $vieja->id, 'usuario_id' => $cliente->id, 'numero_servicio_pendiente' => null]);
+        $this->assertDatabaseHas('instalaciones', ['id' => $nueva->id, 'usuario_id' => $cliente->id, 'numero_servicio_pendiente' => null]);
+        $this->assertDatabaseHas('usuarios', ['id' => $cliente->id, 'mac' => 'AA:00:00:00:70:22', 'ip' => '10.7.0.22']);
+        $this->assertDatabaseHas('usuarios_historial', ['usuario_original_id' => $cliente->id, 'accion' => 'Actualizado']);
+    }
+
+    public function test_dar_de_alta_sin_instalacion_no_toca_la_ficha(): void
+    {
+        $cliente = Usuario::factory()->create(['numero_servicio' => 7010, 'mac' => 'BB:00:00:00:70:10', 'ip' => '10.7.0.10']);
+
+        $this->assertDatabaseHas('usuarios', ['id' => $cliente->id, 'mac' => 'BB:00:00:00:70:10', 'ip' => '10.7.0.10']);
+        $this->assertDatabaseMissing('usuarios_historial', ['usuario_original_id' => $cliente->id]);
+    }
+
+    public function test_cambiar_el_numero_de_un_cliente_une_las_que_esperaban_ese_numero(): void
+    {
+        $tecnico = User::factory()->create(['role' => 'tecnico']);
+        $ana = Instalador::create(['nombre' => 'Ana Cambio']);
+        $cliente = Usuario::factory()->create(['numero_servicio' => 7003, 'mac' => null]);
+        $espera = $this->registrar($tecnico, ['numero_servicio' => '7004', 'mac' => 'AA:00:00:00:70:04', 'instaladores' => [$ana->id]]);
+
+        $cliente->update(['numero_servicio' => 7004]);
+
+        $this->assertDatabaseHas('instalaciones', ['id' => $espera->id, 'usuario_id' => $cliente->id, 'numero_servicio_pendiente' => null]);
+        $this->assertDatabaseHas('usuarios', ['id' => $cliente->id, 'mac' => 'AA:00:00:00:70:04']);
+    }
+
+    public function test_si_la_union_falla_el_alta_del_cliente_sigue(): void
+    {
+        Exceptions::fake();
+        $this->mock(InstalacionesClienteService::class)
+            ->shouldReceive('vincularEnEspera')
+            ->andThrow(new \RuntimeException('falla de prueba'));
+
+        $cliente = Usuario::factory()->create(['numero_servicio' => 7005]);
+
+        $this->assertDatabaseHas('usuarios', ['id' => $cliente->id, 'numero_servicio' => 7005]);
+        Exceptions::assertReported(\RuntimeException::class);
+    }
+
+    public function test_al_abrir_instalaciones_se_unen_las_que_ya_tienen_cliente(): void
+    {
+        $tecnico = User::factory()->create(['role' => 'tecnico']);
+        $ana = Instalador::create(['nombre' => 'Ana Red']);
+        $espera = $this->registrar($tecnico, ['numero_servicio' => '7006', 'mac' => 'AA:00:00:00:70:06', 'instaladores' => [$ana->id]]);
+
+        // Alta por un camino que no dispara eventos del modelo.
+        $cliente = Usuario::withoutEvents(fn () => Usuario::factory()->create(['numero_servicio' => 7006, 'nombre_cliente' => 'Cliente Red', 'mac' => null]));
+        $this->assertDatabaseHas('instalaciones', ['id' => $espera->id, 'usuario_id' => null]);
+
+        $this->actingAs($tecnico)->get(route('tecnico.instalaciones.index'))
+            ->assertOk()
+            ->assertSee('Cliente Red')
+            ->assertDontSee('en espera de registro');
+
+        $this->assertDatabaseHas('instalaciones', ['id' => $espera->id, 'usuario_id' => $cliente->id, 'numero_servicio_pendiente' => null]);
+        $this->assertDatabaseHas('usuarios', ['id' => $cliente->id, 'mac' => 'AA:00:00:00:70:06']);
+    }
+
+    public function test_busqueda_de_numero_en_espera_avisa_de_la_instalacion_previa(): void
+    {
+        $tecnico = User::factory()->create(['role' => 'tecnico']);
+        $ana = Instalador::create(['nombre' => 'Ana Busca']);
+        $espera = $this->registrar($tecnico, ['numero_servicio' => '7007', 'fecha_instalacion' => '2026-12-04', 'mac' => 'AA:00:00:00:70:07', 'instaladores' => [$ana->id]]);
+
+        $this->actingAs($tecnico)
+            ->getJson(route('tecnico.instalaciones.cliente', ['numero' => 7007]))
+            ->assertNotFound()
+            ->assertJsonPath('ok', false)
+            ->assertJsonPath('instalaciones_previas', 1)
+            ->assertJsonPath('ultima_instalacion.id', $espera->id)
+            ->assertJsonPath('ultima_instalacion.numero', '7007')
+            ->assertJsonPath('ultima_instalacion.cuando', 'del 04/12/2026')
+            ->assertJsonPath('ultima_instalacion.etiqueta', '7007 · En espera de registro');
+    }
+
+    public function test_editar_cambia_entre_en_espera_y_cliente_registrado(): void
+    {
+        $tecnico = User::factory()->create(['role' => 'tecnico']);
+        $ana = Instalador::create(['nombre' => 'Ana Edita']);
+        $cliente = Usuario::factory()->create(['numero_servicio' => 7008, 'mac' => 'CC:00:00:00:70:08']);
+        $espera = $this->registrar($tecnico, ['numero_servicio' => '7009', 'mac' => 'AA:00:00:00:70:09', 'instaladores' => [$ana->id]]);
+        $datos = ['fecha_instalacion' => '2026-12-01', 'mac' => 'AA:00:00:00:70:09', 'coordenadas' => '21.1, -101.6', 'instaladores' => [$ana->id]];
+
+        // El técnico se equivocó de número: era el 7008, que ya está en Clientes.
+        $this->actingAs($tecnico)
+            ->put(route('tecnico.instalaciones.update', $espera->id), ['numero_servicio' => '7008'] + $datos)
+            ->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('instalaciones', ['id' => $espera->id, 'usuario_id' => $cliente->id, 'numero_servicio_pendiente' => null]);
+        $this->assertDatabaseHas('usuarios', ['id' => $cliente->id, 'mac' => 'AA:00:00:00:70:09']);
+
+        // Y de vuelta a un número sin alta: queda en espera; la ficha del 7008 no cambia.
+        $this->actingAs($tecnico)
+            ->put(route('tecnico.instalaciones.update', $espera->id), ['numero_servicio' => '7009'] + $datos)
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('aviso_instalacion.detalle', '7009 · En espera de registro');
+        $this->assertDatabaseHas('instalaciones', ['id' => $espera->id, 'usuario_id' => null, 'numero_servicio_pendiente' => 7009]);
+        $this->assertDatabaseHas('usuarios', ['id' => $cliente->id, 'mac' => 'AA:00:00:00:70:09']);
+    }
+
+    public function test_eliminar_una_en_espera(): void
+    {
+        $tecnico = User::factory()->create(['role' => 'tecnico']);
+        $ana = Instalador::create(['nombre' => 'Ana Borra']);
+        $espera = $this->registrar($tecnico, ['numero_servicio' => '7011', 'mac' => 'AA:00:00:00:70:11', 'instaladores' => [$ana->id]]);
+
+        $this->actingAs($tecnico)
+            ->from(route('tecnico.instalaciones.index'))
+            ->delete(route('tecnico.instalaciones.destroy', $espera->id))
+            ->assertRedirect(route('tecnico.instalaciones.index'))
+            ->assertSessionHas('aviso_instalacion.detalle', '7011 · En espera de registro');
+
+        $this->assertDatabaseMissing('instalaciones', ['id' => $espera->id]);
+    }
+
+    public function test_numero_en_espera_no_aparece_como_disponible_ni_se_puede_apartar(): void
+    {
+        $tecnico = User::factory()->create(['role' => 'tecnico']);
+        $ana = Instalador::create(['nombre' => 'Ana Disponibles']);
+        $this->registrar($tecnico, ['numero_servicio' => '6005', 'mac' => 'AA:00:00:00:60:05', 'instaladores' => [$ana->id]]);
+        $rango = ['rango_inicio' => 6000, 'rango_fin' => 6010];
+
+        foreach (['admin', 'pagos'] as $rol) {
+            $usuario = User::factory()->create(['role' => $rol]);
+
+            $numeros = collect($this->actingAs($usuario)
+                ->getJson(route("{$rol}.clientes.numeros-disponibles", $rango))
+                ->assertOk()
+                ->json('numeros'))->pluck('numero');
+            $this->assertNotContains(6005, $numeros, "{$rol} ofrece un número en espera");
+            $this->assertContains(6004, $numeros);
+
+            $this->actingAs($usuario)
+                ->postJson(route("{$rol}.clientes.numeros-disponibles.apartar"), ['numero' => 6005])
+                ->assertStatus(422)
+                ->assertJsonPath('message', 'Este número ya tiene una instalación en espera de registro.');
+        }
+
+        $this->assertDatabaseMissing('numeros_apartados', ['numero_servicio' => 6005]);
     }
 }

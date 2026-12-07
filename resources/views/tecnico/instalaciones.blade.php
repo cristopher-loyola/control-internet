@@ -80,14 +80,14 @@
                                     <p class="inst-ayuda inst-cliente" x-show="estadoCliente === 'ok'" x-cloak>
                                         <span x-text="cliente.nombre"></span><span class="inst-sep" x-show="cliente.domicilio">·</span><span x-text="cliente.domicilio"></span>
                                     </p>
-                                    <p class="inst-ayuda inst-error" x-show="estadoCliente === 'noexiste' && !errorNumero" x-cloak>No hay ningún cliente con ese número.</p>
+                                    <p class="inst-ayuda" x-show="estadoCliente === 'noexiste' && !errorNumero" x-cloak>Aún no está en Clientes: la instalación queda en espera y se une sola cuando lo registren.</p>
                                     {{-- Ya tiene instalación: corregir la existente o, si se mudó, registrar otra --}}
-                                    <div class="inst-previa" role="status" x-show="estadoCliente === 'ok' && !editandoId && cliente.previas > 0" x-cloak>
+                                    <div class="inst-previa" role="status" x-show="(estadoCliente === 'ok' || estadoCliente === 'noexiste') && !editandoId && cliente.previas > 0" x-cloak>
                                         <p class="mb-0">
                                             <span x-text="textoPrevia()"></span>
                                             <button type="button" class="inst-enlace" x-on:click="abrirEdicion(cliente.ultima)">Editar esa</button>
                                         </p>
-                                        <p class="inst-previa-nota mb-0">Si se cambió de domicilio, sigue y regístrala como nueva.</p>
+                                        <p class="inst-previa-nota mb-0" x-show="estadoCliente === 'ok'">Si se cambió de domicilio, sigue y regístrala como nueva.</p>
                                     </div>
                                 </div>
 
@@ -260,7 +260,7 @@
                             @if ($buscar !== '')
                                 {{ number_format($registradas->total()) }} {{ $registradas->total() === 1 ? 'resultado' : 'resultados' }} para «{{ $buscar }}»
                             @else
-                                {{ number_format($totalRegistradas) }} en total
+                                {{ number_format($totalRegistradas) }} en total{{ $totalEnEspera > 0 ? ' · ' . number_format($totalEnEspera) . ' en espera de registro' : '' }}
                             @endif
                         </p>
                     </div>
@@ -288,6 +288,9 @@
 
                         // Lo que pasa con la ficha del cliente al eliminar cada fila
                         $notasEliminar = $registradas->getCollection()->mapWithKeys(function ($r) use ($resumenClientes) {
+                            if ($r->enEspera()) {
+                                return [$r->id => 'Ninguna ficha de cliente cambia.'];
+                            }
                             $resumen = $resumenClientes[$r->usuario_id] ?? null;
                             $eraLaUltima = $resumen && $resumen['total'] > 1 && $resumen['ultima'] === (int) $r->id;
 
@@ -303,8 +306,12 @@
                             <article class="inst-tarjeta">
                                 <div class="inst-tarjeta-top">
                                     <div class="inst-cliente-celda">
-                                        <span class="inst-num">{{ $r->usuario?->numero_servicio ?? '—' }}</span>
-                                        <span class="inst-nombre">{{ $r->usuario?->nombre_cliente ?? 'Cliente no encontrado' }}</span>
+                                        <span class="inst-num">{{ $r->numeroServicio() ?? '—' }}</span>
+                                        @if ($r->enEspera())
+                                            <span class="inst-nombre inst-espera">En espera de registro</span>
+                                        @else
+                                            <span class="inst-nombre">{{ $r->usuario?->nombre_cliente ?? 'Cliente no encontrado' }}</span>
+                                        @endif
                                     </div>
                                     <time class="inst-fecha" datetime="{{ $ediciones[$r->id]['fecha'] }}">{{ $r->fechaInstalacionTexto() ?? '—' }}</time>
                                 </div>
@@ -345,8 +352,12 @@
                                             <time datetime="{{ $ediciones[$r->id]['fecha'] }}">{{ $r->fechaInstalacionTexto() ?? '—' }}</time>
                                         </td>
                                         <td class="inst-col-cliente">
-                                            <span class="inst-num">{{ $r->usuario?->numero_servicio ?? '—' }}</span>
-                                            <span class="inst-sub">{{ $r->usuario?->nombre_cliente ?? 'Cliente no encontrado' }}</span>
+                                            <span class="inst-num">{{ $r->numeroServicio() ?? '—' }}</span>
+                                            @if ($r->enEspera())
+                                                <span class="inst-sub inst-espera">En espera de registro</span>
+                                            @else
+                                                <span class="inst-sub">{{ $r->usuario?->nombre_cliente ?? 'Cliente no encontrado' }}</span>
+                                            @endif
                                         </td>
                                         <td class="inst-mono whitespace-nowrap">
                                             {{ $r->mac ?? '—' }}
@@ -446,6 +457,7 @@
         #instalaciones-view .inst-tabla tbody tr:last-child td { border-bottom: 0; }
         #instalaciones-view .inst-tabla tbody tr:hover { background: #f9fafb; }
         #instalaciones-view .inst-col-cliente { min-width: 10rem; }
+        #instalaciones-view .inst-espera { color: #b45309; }
         #instalaciones-view .inst-instalo { min-width: 7rem; }
         #instalaciones-view .inst-num { display: block; font-weight: 600; color: #111827; font-variant-numeric: tabular-nums; }
         #instalaciones-view .inst-sub { display: block; margin-top: 0.125rem; font-size: 0.8125rem; color: #6b7280; }
@@ -642,13 +654,14 @@
                     this.$nextTick(() => this.enfocarPrimerCampo());
                 },
 
-                // «Este cliente ya tiene una instalación del 05/12/2026.»
+                // «Este cliente ya tiene una instalación del 05/12/2026.» (o «Este número…» si aún no está en Clientes)
                 textoPrevia() {
                     const { previas, ultima } = this.cliente;
                     if (!previas || !ultima) return '';
+                    const sujeto = this.estadoCliente === 'ok' ? 'Este cliente' : 'Este número';
                     return previas === 1
-                        ? `Este cliente ya tiene una instalación ${ultima.cuando}.`
-                        : `Este cliente ya tiene ${previas} instalaciones; la más reciente ${ultima.cuando}.`;
+                        ? `${sujeto} ya tiene una instalación ${ultima.cuando}.`
+                        : `${sujeto} ya tiene ${previas} instalaciones; la más reciente ${ultima.cuando}.`;
                 },
 
                 limpiar() {
@@ -753,7 +766,16 @@
                     try {
                         const r = await fetch(`${inicial.urlCliente}?numero=${encodeURIComponent(numero)}`, { headers: { Accept: 'application/json' } });
                         if (id !== this.peticion) return; // llegó una búsqueda más nueva
-                        if (!r.ok) { this.estadoCliente = 'noexiste'; return; }
+                        if (r.status === 404) {
+                            // Aún no está en Clientes; puede tener ya instalaciones en espera con ese número.
+                            const d = await r.json().catch(() => ({}));
+                            if (id !== this.peticion) return;
+                            this.cliente.previas = d.instalaciones_previas || 0;
+                            this.cliente.ultima = d.ultima_instalacion || null;
+                            this.estadoCliente = 'noexiste';
+                            return;
+                        }
+                        if (!r.ok) { this.estadoCliente = ''; return; }
                         const d = await r.json();
                         this.cliente = {
                             nombre: d.nombre,

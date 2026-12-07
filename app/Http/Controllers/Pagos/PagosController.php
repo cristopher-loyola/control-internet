@@ -8,6 +8,7 @@ use App\Models\Cobrador;
 use App\Models\Cortador;
 use App\Models\Factura;
 use App\Models\HistorialUsuario;
+use App\Models\Instalacion;
 use App\Models\NumeroApartado;
 use App\Models\Usuario;
 use App\Services\FacturaService;
@@ -182,6 +183,8 @@ class PagosController extends Controller
         $numerosOcupados = Usuario::whereBetween('numero_servicio', [$rangoInicio, $rangoFin])
             ->pluck('numero_servicio')
             ->toArray();
+        // Números con una instalación de Soporte Técnico esperando el alta del cliente: tampoco se ofrecen.
+        $numerosOcupados = array_merge($numerosOcupados, Instalacion::numerosEnEspera($rangoInicio, $rangoFin));
 
         // Obtener números apartados en ese rango
         $numerosApartados = NumeroApartado::whereBetween('numero_servicio', [$rangoInicio, $rangoFin])
@@ -1001,6 +1004,8 @@ thead th{ background:#2e7d32; color:#fff; }
         $numerosOcupados = Usuario::whereBetween('numero_servicio', [$rangoInicio, $rangoFin])
             ->pluck('numero_servicio')
             ->toArray();
+        // Números con una instalación de Soporte Técnico esperando el alta del cliente: tampoco se ofrecen.
+        $numerosOcupados = array_merge($numerosOcupados, Instalacion::numerosEnEspera($rangoInicio, $rangoFin));
 
         // Obtener números apartados en ese rango
         $numerosApartados = NumeroApartado::whereBetween('numero_servicio', [$rangoInicio, $rangoFin])
@@ -1060,6 +1065,11 @@ thead th{ background:#2e7d32; color:#fff; }
         // Verificar si ya está ocupado por un usuario
         if (Usuario::where('numero_servicio', $numero)->exists()) {
             return response()->json(['message' => 'Este número ya está ocupado por un cliente.'], 422);
+        }
+
+        // Verificar si Soporte Técnico ya instaló con ese número (el cliente aún no está dado de alta)
+        if (Instalacion::whereNull('usuario_id')->where('numero_servicio_pendiente', $numero)->exists()) {
+            return response()->json(['message' => 'Este número ya tiene una instalación en espera de registro.'], 422);
         }
 
         // Verificar si ya está apartado
