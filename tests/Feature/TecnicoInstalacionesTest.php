@@ -22,6 +22,7 @@ class TecnicoInstalacionesTest extends TestCase
         $this->actingAs($tecnico)
             ->post(route('tecnico.instalaciones.store'), [
                 'numero_servicio' => '5501',
+                'fecha_instalacion' => '2026-12-05',
                 'mac' => 'a1b2c3d4e5f6',
                 'ip' => '10.0.0.25',
                 'coordenadas' => '21.1234567, -101.6543210',
@@ -32,6 +33,7 @@ class TecnicoInstalacionesTest extends TestCase
 
         $this->assertDatabaseHas('instalaciones', [
             'usuario_id' => $cliente->id,
+            'fecha_instalacion' => '2026-12-05',
             'mac' => 'A1:B2:C3:D4:E5:F6',
             'ip' => '10.0.0.25',
             'coordenadas' => '21.123457,-101.654321',
@@ -52,6 +54,7 @@ class TecnicoInstalacionesTest extends TestCase
 
         $this->actingAs($tecnico)->post(route('tecnico.instalaciones.store'), [
             'numero_servicio' => '5502',
+            'fecha_instalacion' => '2026-12-01',
             'mac' => 'AA:BB:CC:DD:EE:FF',
             'ip' => '',
             'coordenadas' => '21.1, -101.6',
@@ -70,13 +73,14 @@ class TecnicoInstalacionesTest extends TestCase
             ->from(route('tecnico.instalaciones.index'))
             ->post(route('tecnico.instalaciones.store'), [
                 'numero_servicio' => '999999',
+                'fecha_instalacion' => now()->addDay()->toDateString(),
                 'mac' => 'ZZ12',
                 'ip' => '300.1.1.1',
                 'coordenadas' => '500, 20',
                 'instaladores' => [],
             ])
             ->assertRedirect(route('tecnico.instalaciones.index'))
-            ->assertSessionHasErrors(['numero_servicio', 'mac', 'ip', 'coordenadas', 'instaladores']);
+            ->assertSessionHasErrors(['numero_servicio', 'fecha_instalacion', 'mac', 'ip', 'coordenadas', 'instaladores']);
 
         $this->assertDatabaseCount('instalaciones', 0);
     }
@@ -113,6 +117,7 @@ class TecnicoInstalacionesTest extends TestCase
 
         $this->actingAs($tecnico)->post(route('tecnico.instalaciones.store'), [
             'numero_servicio' => '5504',
+            'fecha_instalacion' => '2026-12-01',
             'mac' => 'AA:BB:CC:DD:EE:01',
             'coordenadas' => '21.1, -101.6',
             'instaladores' => [$instalador->id],
@@ -132,9 +137,10 @@ class TecnicoInstalacionesTest extends TestCase
         Usuario::factory()->create(['numero_servicio' => 5601, 'nombre_cliente' => 'Cliente Uno']);
         Usuario::factory()->create(['numero_servicio' => 5602, 'nombre_cliente' => 'Cliente Dos']);
 
-        foreach ([['5601', 'A1:B2:C3:D4:E5:F6', [$ana->id, $luis->id]], ['5602', '11:22:33:44:55:66', [$luis->id]]] as [$numero, $mac, $quienes]) {
+        foreach ([['5601', 'A1:B2:C3:D4:E5:F6', [$ana->id, $luis->id], '2026-11-28'], ['5602', '11:22:33:44:55:66', [$luis->id], '2026-12-02']] as [$numero, $mac, $quienes, $fecha]) {
             $this->actingAs($tecnico)->post(route('tecnico.instalaciones.store'), [
                 'numero_servicio' => $numero,
+                'fecha_instalacion' => $fecha,
                 'mac' => $mac,
                 'coordenadas' => '21.298194, -100.526667',
                 'instaladores' => $quienes,
@@ -143,12 +149,14 @@ class TecnicoInstalacionesTest extends TestCase
 
         $this->actingAs($tecnico)->get(route('tecnico.instalaciones.index'))
             ->assertOk()
+            ->assertSee('Registrar nueva instalación')
             ->assertSee('Instalaciones registradas')
             ->assertSee('2 en total')
             ->assertSee('Cliente Uno')
             ->assertSee('A1:B2:C3:D4:E5:F6')
             ->assertSee('Ana Lista, Luis Lista')
             ->assertSee('Captura Prueba')
+            ->assertSeeInOrder(['02/12/2026', '28/11/2026']) // la instalación más reciente primero
             ->assertSee('https://www.google.com/maps?q=21.298194,-100.526667', false);
 
         // MAC sin ":" y en minúsculas
@@ -167,12 +175,143 @@ class TecnicoInstalacionesTest extends TestCase
             ->assertSee('No hay instalaciones que coincidan');
     }
 
+    private function registrar(User $tecnico, array $datos): \App\Models\Instalacion
+    {
+        $this->actingAs($tecnico)->post(route('tecnico.instalaciones.store'), $datos + [
+            'fecha_instalacion' => '2026-12-01',
+            'coordenadas' => '21.1, -101.6',
+        ])->assertSessionHasNoErrors();
+
+        return \App\Models\Instalacion::latest('id')->firstOrFail();
+    }
+
+    public function test_editar_corrige_datos_y_copia_la_nueva_mac_al_cliente(): void
+    {
+        $tecnico = User::factory()->create(['role' => 'tecnico']);
+        $cliente = Usuario::factory()->create(['numero_servicio' => 5701, 'ip' => '10.0.0.1']);
+        $ana = Instalador::create(['nombre' => 'Ana Edita']);
+        $beto = Instalador::create(['nombre' => 'Beto Edita']);
+        $instalacion = $this->registrar($tecnico, ['numero_servicio' => '5701', 'mac' => 'AA:AA:AA:AA:AA:01', 'instaladores' => [$ana->id]]);
+
+        $this->actingAs($tecnico)
+            ->from(route('tecnico.instalaciones.index', ['page' => 1]))
+            ->put(route('tecnico.instalaciones.update', $instalacion->id), [
+                'numero_servicio' => '5701',
+                'fecha_instalacion' => '2026-11-30',
+                'mac' => 'bbbbbbbbbb02',
+                'ip' => '10.0.0.50',
+                'coordenadas' => '21.2, -101.7',
+                'instaladores' => [$beto->id],
+            ])
+            ->assertRedirect(route('tecnico.instalaciones.index', ['page' => 1]))
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('aviso_instalacion.titulo', 'Instalación actualizada');
+
+        $instalacion->refresh();
+        $this->assertSame('2026-11-30', substr((string) $instalacion->fecha_instalacion, 0, 10));
+        $this->assertSame('BB:BB:BB:BB:BB:02', $instalacion->mac);
+        $this->assertSame('21.200000,-101.700000', $instalacion->coordenadas);
+        $this->assertSame('Beto Edita', $instalacion->instalador);
+        $this->assertSame([$beto->id], $instalacion->instaladores()->pluck('instaladores.id')->all());
+        $this->assertDatabaseHas('usuarios', ['id' => $cliente->id, 'mac' => 'BB:BB:BB:BB:BB:02', 'ip' => '10.0.0.50']);
+    }
+
+    public function test_editar_solo_la_fecha_no_pisa_la_ficha_del_cliente(): void
+    {
+        $tecnico = User::factory()->create(['role' => 'tecnico']);
+        $cliente = Usuario::factory()->create(['numero_servicio' => 5702, 'ip' => '10.0.0.2']);
+        $ana = Instalador::create(['nombre' => 'Ana Fecha']);
+        $instalacion = $this->registrar($tecnico, ['numero_servicio' => '5702', 'mac' => 'AA:AA:AA:AA:AA:03', 'instaladores' => [$ana->id]]);
+
+        // Después alguien cambió el equipo desde Clientes
+        $cliente->update(['mac' => 'CC:CC:CC:CC:CC:04']);
+        $historialAntes = \App\Models\HistorialUsuario::where('usuario_original_id', $cliente->id)->count();
+
+        $this->actingAs($tecnico)->put(route('tecnico.instalaciones.update', $instalacion->id), [
+            'numero_servicio' => '5702',
+            'fecha_instalacion' => '2026-11-15',
+            'mac' => 'AA:AA:AA:AA:AA:03',
+            'coordenadas' => '21.1, -101.6',
+            'instaladores' => [$ana->id],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('usuarios', ['id' => $cliente->id, 'mac' => 'CC:CC:CC:CC:CC:04', 'ip' => '10.0.0.2']);
+        $this->assertSame($historialAntes, \App\Models\HistorialUsuario::where('usuario_original_id', $cliente->id)->count());
+    }
+
+    public function test_editar_conserva_a_quien_ya_no_esta_en_la_lista(): void
+    {
+        $tecnico = User::factory()->create(['role' => 'tecnico']);
+        Usuario::factory()->create(['numero_servicio' => 5703]);
+        $ana = Instalador::create(['nombre' => 'Ana Lista']);
+        $beto = Instalador::create(['nombre' => 'Beto Lista']);
+        $carla = Instalador::create(['nombre' => 'Carla Lista']);
+        $instalacion = $this->registrar($tecnico, ['numero_servicio' => '5703', 'mac' => 'AA:AA:AA:AA:AA:05', 'instaladores' => [$ana->id, $beto->id]]);
+
+        $beto->delete();
+
+        $this->actingAs($tecnico)->put(route('tecnico.instalaciones.update', $instalacion->id), [
+            'numero_servicio' => '5703',
+            'fecha_instalacion' => '2026-12-01',
+            'mac' => 'AA:AA:AA:AA:AA:05',
+            'coordenadas' => '21.1, -101.6',
+            'instaladores' => [$carla->id],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame('Beto Lista, Carla Lista', $instalacion->refresh()->instalador);
+    }
+
+    public function test_editar_con_errores_regresa_a_la_misma_instalacion(): void
+    {
+        $tecnico = User::factory()->create(['role' => 'tecnico']);
+        Usuario::factory()->create(['numero_servicio' => 5704]);
+        $ana = Instalador::create(['nombre' => 'Ana Error']);
+        $instalacion = $this->registrar($tecnico, ['numero_servicio' => '5704', 'mac' => 'AA:AA:AA:AA:AA:06', 'instaladores' => [$ana->id]]);
+
+        $this->actingAs($tecnico)
+            ->from(route('tecnico.instalaciones.index'))
+            ->put(route('tecnico.instalaciones.update', $instalacion->id), [
+                'editando' => $instalacion->id,
+                'numero_servicio' => '5704',
+                'fecha_instalacion' => '',
+                'mac' => 'AA:AA:AA:AA:AA:06',
+                'coordenadas' => '21.1, -101.6',
+                'instaladores' => [$ana->id],
+            ])
+            ->assertRedirect(route('tecnico.instalaciones.index'))
+            ->assertSessionHasErrors(['fecha_instalacion'])
+            ->assertSessionHasInput('editando', $instalacion->id);
+
+        $this->assertSame('2026-12-01', substr((string) $instalacion->refresh()->fecha_instalacion, 0, 10));
+    }
+
+    public function test_eliminar_quita_la_instalacion_sin_tocar_al_cliente(): void
+    {
+        $tecnico = User::factory()->create(['role' => 'tecnico']);
+        $cliente = Usuario::factory()->create(['numero_servicio' => 5705, 'nombre_cliente' => 'Cliente Borrar']);
+        $ana = Instalador::create(['nombre' => 'Ana Borrar']);
+        $instalacion = $this->registrar($tecnico, ['numero_servicio' => '5705', 'mac' => 'AA:AA:AA:AA:AA:07', 'instaladores' => [$ana->id]]);
+
+        $this->actingAs($tecnico)
+            ->from(route('tecnico.instalaciones.index'))
+            ->delete(route('tecnico.instalaciones.destroy', $instalacion->id))
+            ->assertRedirect(route('tecnico.instalaciones.index'))
+            ->assertSessionHas('aviso_instalacion', ['titulo' => 'Instalación eliminada', 'detalle' => '5705 · Cliente Borrar']);
+
+        $this->assertDatabaseMissing('instalaciones', ['id' => $instalacion->id]);
+        $this->assertDatabaseCount('instalacion_instalador', 0);
+        $this->assertDatabaseHas('instaladores', ['id' => $ana->id]);
+        $this->assertDatabaseHas('usuarios', ['id' => $cliente->id, 'mac' => 'AA:AA:AA:AA:AA:07']);
+    }
+
     public function test_otros_perfiles_no_pueden_entrar(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
 
         $this->actingAs($admin)->get(route('tecnico.instalaciones.index'))->assertForbidden();
         $this->actingAs($admin)->postJson(route('tecnico.instalaciones.instaladores.store'), ['nombre' => 'X'])->assertForbidden();
+        $this->actingAs($admin)->delete(route('tecnico.instalaciones.destroy', 1))->assertForbidden();
+        $this->actingAs($admin)->put(route('tecnico.instalaciones.update', 1), [])->assertForbidden();
     }
 
     public function test_busqueda_de_cliente_por_numero(): void

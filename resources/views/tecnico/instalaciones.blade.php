@@ -9,100 +9,169 @@
         <div class="max-w-none w-full mx-auto px-3 sm:px-6 lg:px-8">
 
             {{-- Encabezado de la página --}}
-            <div class="mb-4 sm:mb-5">
+            <div class="inst-encabezado">
                 <h1 class="text-xl sm:text-2xl font-semibold text-gray-900 mb-0">Instalaciones</h1>
-                <p class="text-sm text-gray-500 mt-1 mb-0">Registra una instalación terminada. La MAC y la IP también se actualizan en Clientes.</p>
+                <button type="button" class="btn btn-success" aria-haspopup="dialog"
+                        x-data x-on:click="$dispatch('abrir-registro')">Registrar nueva instalación</button>
             </div>
 
-            @if (session('instalacion_registrada'))
+            @if (session('aviso_instalacion'))
                 <div class="inst-aviso" role="status">
-                    <strong>Instalación registrada</strong> · {{ session('instalacion_registrada') }}
+                    <strong>{{ session('aviso_instalacion.titulo') }}</strong> · {{ session('aviso_instalacion.detalle') }}
                 </div>
             @endif
 
-            <form method="POST" action="{{ route('tecnico.instalaciones.store') }}" class="inst-card" novalidate
-                  x-data="instalacionForm(@js([
-                      'numero' => old('numero_servicio', ''),
-                      'coordenadas' => old('coordenadas', ''),
-                      'urlCliente' => route('tecnico.instalaciones.cliente'),
-                      'errorNumero' => $errors->has('numero_servicio'),
-                      'instaladores' => $instaladores,
-                      'instaladoresElegidos' => array_map('strval', (array) old('instaladores', [])),
-                      'urlInstaladores' => url('tecnico/instalaciones/instaladores'),
-                  ]))"
-                  x-on:input="$event.target.classList.remove('is-invalid')"
-                  x-on:change="$event.target.classList.remove('is-invalid')"
-                  x-on:submit="normalizarCoordenadas(); enviando = true">
-                @csrf
-
-                {{-- Cliente --}}
-                <div class="inst-campo">
-                    <label for="numero_servicio" class="inst-label">Número de servicio</label>
-                    <input type="text" id="numero_servicio" name="numero_servicio" inputmode="numeric" autocomplete="off"
-                           x-model="numero" x-on:input="errorNumero = false" x-on:input.debounce.350ms="buscarCliente()"
-                           class="form-control @error('numero_servicio') is-invalid @enderror" placeholder="Ej. 1001" required>
-                    @error('numero_servicio')
-                        <div class="invalid-feedback">{{ $message }}</div>
-                    @enderror
-                    <p class="inst-ayuda" x-show="estadoCliente === 'buscando'" x-cloak>Buscando…</p>
-                    <p class="inst-ayuda inst-cliente" x-show="estadoCliente === 'ok'" x-cloak>
-                        <span x-text="cliente.nombre"></span><span class="inst-sep" x-show="cliente.domicilio">·</span><span x-text="cliente.domicilio"></span>
-                    </p>
-                    <p class="inst-ayuda inst-error" x-show="estadoCliente === 'noexiste' && !errorNumero" x-cloak>No hay ningún cliente con ese número.</p>
-                </div>
-
-                {{-- MAC --}}
-                <div class="inst-campo">
-                    <label for="mac" class="inst-label">MAC</label>
-                    <input type="text" id="mac" name="mac" value="{{ old('mac') }}" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="17"
-                           x-on:input="formatearMac($el)"
-                           class="form-control inst-mono @error('mac') is-invalid @enderror" placeholder="AA:BB:CC:DD:EE:FF" required>
-                    @error('mac')
-                        <div class="invalid-feedback">{{ $message }}</div>
-                    @enderror
-                    <p class="inst-ayuda" x-show="cliente.mac" x-cloak>Actual en el cliente: <span class="inst-mono" x-text="cliente.mac"></span></p>
-                </div>
-
-                {{-- IP --}}
-                <div class="inst-campo">
-                    <label for="ip" class="inst-label">IP <span class="inst-opcional">opcional</span></label>
-                    <input type="text" id="ip" name="ip" value="{{ old('ip') }}" inputmode="decimal" autocomplete="off" spellcheck="false"
-                           class="form-control inst-mono @error('ip') is-invalid @enderror" placeholder="192.168.1.10">
-                    @error('ip')
-                        <div class="invalid-feedback">{{ $message }}</div>
-                    @enderror
-                    <p class="inst-ayuda" x-show="cliente.ip" x-cloak>Si la dejas vacía se conserva la actual: <span class="inst-mono" x-text="cliente.ip"></span></p>
-                </div>
-
-                {{-- Ubicación --}}
-                <div class="inst-campo">
-                    <label for="coordenadas" class="inst-label">Ubicación</label>
-                    <div class="inst-ubicacion">
-                        <div class="inst-ubicacion-campo">
-                            <input type="text" id="coordenadas" name="coordenadas" autocomplete="off" spellcheck="false"
-                                   x-model="coordenadas" x-ref="coordenadas"
-                                   x-on:input="errorFormato = false"
-                                   x-on:paste="setTimeout(() => normalizarCoordenadas())"
-                                   x-on:change="normalizarCoordenadas()"
-                                   class="form-control inst-mono @error('coordenadas') is-invalid @enderror" placeholder="21.298194, -100.526667">
-                            @error('coordenadas')
-                                <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
+            {{-- Registro de una instalación: ventana que abre «Registrar nueva instalación» --}}
+            <div x-data="instalacionForm(@js([
+                     'abierto' => $errors->any(),
+                     'editandoId' => old('editando') ? (int) old('editando') : null,
+                     'hoy' => now()->toDateString(),
+                     'fecha' => old('fecha_instalacion', now()->toDateString()),
+                     'errorCoords' => $errors->has('coordenadas'),
+                     'urlStore' => route('tecnico.instalaciones.store'),
+                     'urlBase' => url('tecnico/instalaciones'),
+                     'numero' => old('numero_servicio', ''),
+                     'coordenadas' => old('coordenadas', ''),
+                     'urlCliente' => route('tecnico.instalaciones.cliente'),
+                     'errorNumero' => $errors->has('numero_servicio'),
+                     'instaladores' => $instaladores,
+                     'instaladoresElegidos' => array_map('strval', (array) old('instaladores', [])),
+                     'urlInstaladores' => url('tecnico/instalaciones/instaladores'),
+                 ]))"
+                 x-on:abrir-registro.window="abrirRegistro()"
+                 x-on:editar-instalacion.window="abrirEdicion($event.detail)"
+                 x-on:keydown.escape.window="cerrarConEscape()">
+                <div x-show="registroAbierto" x-cloak x-transition.opacity
+                     x-on:click.self="cerrarRegistro()"
+                     class="registro-modal">
+                    <div class="registro-panel" role="dialog" aria-modal="true" aria-labelledby="registro-titulo">
+                        <div class="mapa-header">
+                            <div>
+                                <h2 id="registro-titulo" class="mapa-titulo" x-text="editandoId ? 'Editar instalación' : 'Nueva instalación'">Nueva instalación</h2>
+                                <p class="mapa-sub">La MAC y la IP también se actualizan en Clientes.</p>
+                            </div>
+                            <button type="button" class="mapa-cerrar" x-on:click="cerrarRegistro()" aria-label="Cerrar">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                            </button>
                         </div>
-                        <button type="button" class="btn btn-outline-secondary" x-on:click="abrirMapa()">
-                            <span x-text="coordenadas ? 'Ver en el mapa' : 'Elegir en el mapa'">Elegir en el mapa</span>
-                        </button>
+                        <form method="POST" action="{{ route('tecnico.instalaciones.store') }}" class="registro-form" novalidate
+                              x-bind:action="editandoId ? urlBase + '/' + editandoId : urlStore"
+                              x-on:input="$event.target.classList.remove('is-invalid')"
+                              x-on:change="$event.target.classList.remove('is-invalid')"
+                              x-on:submit="normalizarCoordenadas(); enviando = true">
+                            @csrf
+                            <template x-if="editandoId">
+                                <div>
+                                    <input type="hidden" name="_method" value="PUT">
+                                    <input type="hidden" name="editando" x-bind:value="editandoId">
+                                </div>
+                            </template>
+                            <div class="registro-cuerpo">
+                                {{-- Cliente --}}
+                                <div class="inst-campo">
+                                    <label for="numero_servicio" class="inst-label">Número de servicio</label>
+                                    <input type="text" id="numero_servicio" name="numero_servicio" inputmode="numeric" autocomplete="off"
+                                           x-model="numero" x-on:input="errorNumero = false" x-on:input.debounce.350ms="buscarCliente()"
+                                           class="form-control @error('numero_servicio') is-invalid @enderror" placeholder="Ej. 1001" required>
+                                    @error('numero_servicio')
+                                        <div class="invalid-feedback">{{ $message }}</div>
+                                    @enderror
+                                    <p class="inst-ayuda" x-show="estadoCliente === 'buscando'" x-cloak>Buscando…</p>
+                                    <p class="inst-ayuda inst-cliente" x-show="estadoCliente === 'ok'" x-cloak>
+                                        <span x-text="cliente.nombre"></span><span class="inst-sep" x-show="cliente.domicilio">·</span><span x-text="cliente.domicilio"></span>
+                                    </p>
+                                    <p class="inst-ayuda inst-error" x-show="estadoCliente === 'noexiste' && !errorNumero" x-cloak>No hay ningún cliente con ese número.</p>
+                                </div>
+
+                                {{-- Fecha --}}
+                                <div class="inst-campo">
+                                    <label for="fecha_instalacion" class="inst-label">Fecha de instalación</label>
+                                    <input type="date" id="fecha_instalacion" name="fecha_instalacion" x-model="fecha" x-bind:max="hoy" min="2000-01-01"
+                                           class="form-control inst-fecha-campo @error('fecha_instalacion') is-invalid @enderror" required>
+                                    @error('fecha_instalacion')
+                                        <div class="invalid-feedback">{{ $message }}</div>
+                                    @enderror
+                                </div>
+
+                                {{-- MAC --}}
+                                <div class="inst-campo">
+                                    <label for="mac" class="inst-label">MAC</label>
+                                    <input type="text" id="mac" name="mac" value="{{ old('mac') }}" x-ref="mac" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="17"
+                                           x-on:input="formatearMac($el)"
+                                           class="form-control inst-mono @error('mac') is-invalid @enderror" placeholder="AA:BB:CC:DD:EE:FF" required>
+                                    @error('mac')
+                                        <div class="invalid-feedback">{{ $message }}</div>
+                                    @enderror
+                                    <p class="inst-ayuda" x-show="cliente.mac" x-cloak>Actual en el cliente: <span class="inst-mono" x-text="cliente.mac"></span></p>
+                                </div>
+
+                                {{-- IP --}}
+                                <div class="inst-campo">
+                                    <label for="ip" class="inst-label">IP <span class="inst-opcional">opcional</span></label>
+                                    <input type="text" id="ip" name="ip" value="{{ old('ip') }}" x-ref="ip" inputmode="decimal" autocomplete="off" spellcheck="false"
+                                           class="form-control inst-mono @error('ip') is-invalid @enderror" placeholder="192.168.1.10">
+                                    @error('ip')
+                                        <div class="invalid-feedback">{{ $message }}</div>
+                                    @enderror
+                                    <p class="inst-ayuda" x-show="cliente.ip" x-cloak>Si la dejas vacía se conserva la actual: <span class="inst-mono" x-text="cliente.ip"></span></p>
+                                </div>
+
+                                {{-- Ubicación --}}
+                                <div class="inst-campo">
+                                    <label for="coordenadas" class="inst-label">Ubicación</label>
+                                    <div class="inst-ubicacion">
+                                        <div class="inst-ubicacion-campo">
+                                            <input type="text" id="coordenadas" name="coordenadas" autocomplete="off" spellcheck="false"
+                                                   x-model="coordenadas" x-ref="coordenadas"
+                                                   x-on:input="errorFormato = false; errorCoords = false"
+                                                   x-on:paste="setTimeout(() => normalizarCoordenadas())"
+                                                   x-on:change="normalizarCoordenadas()"
+                                                   class="form-control inst-mono @error('coordenadas') is-invalid @enderror" placeholder="21.298194, -100.526667">
+                                            @error('coordenadas')
+                                                <div class="invalid-feedback">{{ $message }}</div>
+                                            @enderror
+                                        </div>
+                                        <button type="button" class="btn btn-outline-secondary" x-on:click="abrirMapa()">
+                                            <span x-text="coordenadas ? 'Ver en el mapa' : 'Elegir en el mapa'">Elegir en el mapa</span>
+                                        </button>
+                                    </div>
+                                    <p class="inst-ayuda inst-error" x-show="errorFormato" x-cloak>No reconozco ese formato. Pega algo como 21.298194, -100.526667.</p>
+                                    <p class="inst-ayuda" x-show="!errorFormato && !coordenadas && !errorCoords">Pega las coordenadas de Google Maps o elígelas en el mapa.</p>
+                                </div>
+
+                                {{-- Instalador --}}
+                                <div class="inst-campo">
+                                    <div class="inst-label-fila">
+                                        <span id="instalo-titulo" class="inst-label">Instaló <span class="inst-opcional">puedes elegir varios</span></span>
+                                        <button type="button" class="inst-enlace" x-on:click="abrirInstaladores()">Editar lista</button>
+                                    </div>
+                                    <div class="inst-checks" role="group" aria-labelledby="instalo-titulo" x-show="instaladores.length > 0">
+                                        <template x-for="i in instaladores" :key="i.id">
+                                            <label class="inst-check">
+                                                <input type="checkbox" name="instaladores[]" class="form-check-input" x-bind:value="String(i.id)" x-model="instaladoresElegidos">
+                                                <span x-text="i.nombre"></span>
+                                            </label>
+                                        </template>
+                                    </div>
+                                    @if ($errors->has('instaladores') || $errors->has('instaladores.*'))
+                                        <p class="inst-ayuda inst-error" x-show="erroresServidor && instaladoresElegidos.length === 0">{{ $errors->first('instaladores') ?: $errors->first('instaladores.*') }}</p>
+                                    @endif
+                                    <p class="inst-ayuda" x-show="instaladores.length === 0" x-cloak>La lista está vacía. Agrega a quien instala con «Editar lista».</p>
+                                </div>
+                            </div>
+                            <div class="registro-footer">
+                                <button type="button" class="btn btn-light" x-on:click="cerrarRegistro()" x-bind:disabled="enviando">Cancelar</button>
+                                <button type="submit" class="btn btn-success" x-bind:disabled="enviando">
+                                    <span x-text="enviando ? 'Guardando…' : (editandoId ? 'Guardar cambios' : 'Registrar instalación')">Registrar instalación</span>
+                                </button>
+                            </div>
+                        </form>
                     </div>
-                    <p class="inst-ayuda inst-error" x-show="errorFormato" x-cloak>No reconozco ese formato. Pega algo como 21.298194, -100.526667.</p>
-                    @unless ($errors->has('coordenadas'))
-                        <p class="inst-ayuda" x-show="!errorFormato && !coordenadas">Pega las coordenadas de Google Maps o elígelas en el mapa.</p>
-                    @endunless
                 </div>
 
                 {{-- Ventana con el mapa para marcar la ubicación --}}
                 <div x-show="mapaAbierto" x-cloak x-transition.opacity
                      x-on:click.self="mapaAbierto = false"
-                     x-on:keydown.escape.window="mapaAbierto = false"
                      class="mapa-modal">
                     <div class="mapa-panel" role="dialog" aria-modal="true" aria-labelledby="mapa-titulo">
                         <div class="mapa-header">
@@ -131,30 +200,9 @@
                     </div>
                 </div>
 
-                {{-- Instalador --}}
-                <div class="inst-campo">
-                    <div class="inst-label-fila">
-                        <span id="instalo-titulo" class="inst-label">Instaló <span class="inst-opcional">puedes elegir varios</span></span>
-                        <button type="button" class="inst-enlace" x-on:click="abrirInstaladores()">Editar lista</button>
-                    </div>
-                    <div class="inst-checks" role="group" aria-labelledby="instalo-titulo" x-show="instaladores.length > 0">
-                        <template x-for="i in instaladores" :key="i.id">
-                            <label class="inst-check">
-                                <input type="checkbox" name="instaladores[]" class="form-check-input" x-bind:value="String(i.id)" x-model="instaladoresElegidos">
-                                <span x-text="i.nombre"></span>
-                            </label>
-                        </template>
-                    </div>
-                    @if ($errors->has('instaladores') || $errors->has('instaladores.*'))
-                        <p class="inst-ayuda inst-error" x-show="instaladoresElegidos.length === 0">{{ $errors->first('instaladores') ?: $errors->first('instaladores.*') }}</p>
-                    @endif
-                    <p class="inst-ayuda" x-show="instaladores.length === 0" x-cloak>La lista está vacía. Agrega a quien instala con «Editar lista».</p>
-                </div>
-
                 {{-- Ventana para editar la lista de instaladores --}}
                 <div x-show="listaAbierta" x-cloak x-transition.opacity
                      x-on:click.self="listaAbierta = false"
-                     x-on:keydown.escape.window="listaAbierta = false"
                      class="lista-modal">
                     <div class="lista-panel" role="dialog" aria-modal="true" aria-labelledby="instaladores-titulo">
                         <div class="mapa-header">
@@ -192,16 +240,11 @@
                         </div>
                     </div>
                 </div>
-
-                <div class="inst-acciones">
-                    <button type="submit" class="btn btn-success" x-bind:disabled="enviando">
-                        <span x-text="enviando ? 'Guardando…' : 'Registrar instalación'">Registrar instalación</span>
-                    </button>
-                </div>
-            </form>
+            </div>
 
             {{-- Instalaciones registradas --}}
-            <section id="registradas" class="inst-lista" aria-labelledby="registradas-titulo">
+            <section id="registradas" class="inst-lista" aria-labelledby="registradas-titulo"
+                     x-data="listaInstalaciones(@js(['urlBase' => url('tecnico/instalaciones')]))">
                 <div class="inst-lista-header">
                     <div>
                         <h2 id="registradas-titulo" class="inst-lista-titulo">Instalaciones registradas</h2>
@@ -227,10 +270,24 @@
                         @if ($buscar !== '')
                             No hay instalaciones que coincidan con «{{ $buscar }}».
                         @else
-                            Aún no hay instalaciones registradas. Las que guardes arriba aparecerán aquí.
+                            Aún no hay instalaciones registradas. Usa «Registrar nueva instalación» para agregar la primera.
                         @endif
                     </div>
                 @else
+                    @php
+                        // Datos que llenan la ventana al pulsar «Editar»
+                        $ediciones = $registradas->getCollection()->mapWithKeys(fn ($r) => [$r->id => [
+                            'id' => $r->id,
+                            'numero' => (string) ($r->usuario?->numero_servicio ?? ''),
+                            'fecha' => $r->fecha_instalacion ? \Illuminate\Support\Carbon::parse($r->fecha_instalacion)->toDateString() : '',
+                            'mac' => $r->mac ?? '',
+                            'ip' => $r->ip ?? '',
+                            'coordenadas' => $r->coordenadas ? str_replace(',', ', ', $r->coordenadas) : '',
+                            'instaladores' => $r->instaladores->pluck('id')->map(fn ($id) => (string) $id)->values()->all(),
+                            'etiqueta' => ($r->usuario?->numero_servicio ?? '—') . ' · ' . ($r->usuario?->nombre_cliente ?? 'Cliente no encontrado'),
+                        ]]);
+                    @endphp
+
                     {{-- Celular: tarjetas --}}
                     <div class="sm:hidden inst-tarjetas">
                         @foreach ($registradas as $r)
@@ -240,7 +297,7 @@
                                         <span class="inst-num">{{ $r->usuario?->numero_servicio ?? '—' }}</span>
                                         <span class="inst-nombre">{{ $r->usuario?->nombre_cliente ?? 'Cliente no encontrado' }}</span>
                                     </div>
-                                    <time class="inst-fecha" datetime="{{ $r->created_at?->toIso8601String() }}">{{ $r->created_at?->format('d/m/Y') }}</time>
+                                    <time class="inst-fecha" datetime="{{ $ediciones[$r->id]['fecha'] }}">{{ $r->fechaInstalacionTexto() ?? '—' }}</time>
                                 </div>
                                 <dl class="inst-datos">
                                     <div><dt>MAC</dt><dd class="inst-mono">{{ $r->mac ?? '—' }}</dd></div>
@@ -250,6 +307,10 @@
                                         <div><dt>Ubicación</dt><dd><a href="https://www.google.com/maps?q={{ $r->coordenadas }}" target="_blank" rel="noopener noreferrer" class="inst-enlace">Ver en mapa</a></dd></div>
                                     @endif
                                 </dl>
+                                <div class="inst-tarjeta-acciones">
+                                    <button type="button" class="inst-enlace" x-on:click="editar(@js($ediciones[$r->id]))">Editar</button>
+                                    <button type="button" class="inst-enlace inst-enlace-peligro" x-on:click="eliminar(@js($r->id), @js($ediciones[$r->id]['etiqueta']))">Eliminar</button>
+                                </div>
                             </article>
                         @endforeach
                     </div>
@@ -259,19 +320,20 @@
                         <table class="inst-tabla">
                             <thead>
                                 <tr>
-                                    <th>Fecha</th>
+                                    <th>Instalada</th>
                                     <th>Cliente</th>
                                     <th>MAC / IP</th>
                                     <th>Instaló</th>
                                     <th>Ubicación</th>
+                                    <th class="inst-col-registro">Registrada</th>
+                                    <th class="inst-col-acciones"><span class="visually-hidden">Acciones</span></th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @foreach ($registradas as $r)
                                     <tr>
-                                        <td class="whitespace-nowrap">
-                                            <time datetime="{{ $r->created_at?->toIso8601String() }}">{{ $r->created_at?->format('d/m/Y') }}</time>
-                                            <span class="inst-sub">{{ $r->created_at?->format('H:i') }}@if ($r->registradoPor) · {{ $r->registradoPor->name }}@endif</span>
+                                        <td class="whitespace-nowrap" title="Registrada el {{ $r->created_at?->format('d/m/Y H:i') }}@if ($r->registradoPor) por {{ $r->registradoPor->name }}@endif">
+                                            <time datetime="{{ $ediciones[$r->id]['fecha'] }}">{{ $r->fechaInstalacionTexto() ?? '—' }}</time>
                                         </td>
                                         <td class="inst-col-cliente">
                                             <span class="inst-num">{{ $r->usuario?->numero_servicio ?? '—' }}</span>
@@ -289,6 +351,22 @@
                                                 —
                                             @endif
                                         </td>
+                                        <td class="inst-col-registro whitespace-nowrap">
+                                            <time datetime="{{ $r->created_at?->toIso8601String() }}">{{ $r->created_at?->format('d/m/Y H:i') }}</time>
+                                            <span class="inst-sub">{{ $r->registradoPor?->name ?? '—' }}</span>
+                                        </td>
+                                        <td class="inst-col-acciones">
+                                            <div class="inst-acciones-fila">
+                                                <button type="button" class="inst-accion" x-on:click="editar(@js($ediciones[$r->id]))"
+                                                        title="Editar" aria-label="Editar instalación de {{ $ediciones[$r->id]['etiqueta'] }}">
+                                                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10"/></svg>
+                                                </button>
+                                                <button type="button" class="inst-accion inst-accion-peligro" x-on:click="eliminar(@js($r->id), @js($ediciones[$r->id]['etiqueta']))"
+                                                        title="Eliminar" aria-label="Eliminar instalación de {{ $ediciones[$r->id]['etiqueta'] }}">
+                                                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                                </button>
+                                            </div>
+                                        </td>
                                     </tr>
                                 @endforeach
                             </tbody>
@@ -302,12 +380,26 @@
                         </div>
                     @endif
                 @endif
+
+                {{-- Se envía desde «Eliminar» tras confirmar --}}
+                <form x-ref="formEliminar" method="POST" action="{{ route('tecnico.instalaciones.index') }}" style="display: none">
+                    @csrf
+                    @method('DELETE')
+                </form>
             </section>
         </div>
     </div>
 
     <style>
-        #instalaciones-view .inst-card { max-width: 36rem; background: #fff; border: 1px solid #e5e7eb; border-radius: 0.5rem; padding: 1.25rem; }
+        #instalaciones-view .inst-encabezado { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1rem; margin-bottom: 1.25rem; }
+
+        /* Ventana de registro */
+        #instalaciones-view .registro-modal { position: fixed; inset: 0; z-index: 65; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(17, 24, 39, 0.45); }
+        #instalaciones-view .registro-panel { display: flex; flex-direction: column; width: 100%; max-width: 36rem; max-height: calc(100vh - 2rem); overflow: hidden; background: #fff; border-radius: 0.75rem; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.12); }
+        #instalaciones-view .registro-form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; margin: 0; }
+        #instalaciones-view .registro-cuerpo { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 1.25rem; }
+        #instalaciones-view .registro-footer { display: flex; justify-content: flex-end; gap: 0.5rem; padding: 0.75rem 1.25rem; border-top: 1px solid #f3f4f6; }
+
         #instalaciones-view .inst-campo ~ .inst-campo { margin-top: 1.125rem; }
         #instalaciones-view .inst-label { display: block; margin-bottom: 0.375rem; font-size: 0.875rem; font-weight: 500; color: #374151; }
         #instalaciones-view .inst-opcional { margin-left: 0.25rem; font-weight: 400; color: #9ca3af; }
@@ -327,7 +419,7 @@
         #instalaciones-view .inst-check .form-check-input:focus { border-color: #15803d; box-shadow: 0 0 0 0.2rem rgba(21, 128, 61, 0.2); }
 
         /* Lista de instalaciones registradas */
-        #instalaciones-view .inst-lista { margin-top: 2.5rem; scroll-margin-top: 5rem; }
+        #instalaciones-view .inst-lista { scroll-margin-top: 5rem; }
         #instalaciones-view .inst-lista-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.75rem 1.5rem; margin-bottom: 0.875rem; }
         #instalaciones-view .inst-lista-titulo { margin: 0; font-size: 1.125rem; font-weight: 600; color: #111827; }
         #instalaciones-view .inst-lista-sub { margin: 0.125rem 0 0; font-size: 0.8125rem; color: #6b7280; }
@@ -341,7 +433,7 @@
         #instalaciones-view .inst-tabla td { padding: 0.625rem 0.875rem; border-bottom: 1px solid #f3f4f6; vertical-align: top; }
         #instalaciones-view .inst-tabla tbody tr:last-child td { border-bottom: 0; }
         #instalaciones-view .inst-tabla tbody tr:hover { background: #f9fafb; }
-        #instalaciones-view .inst-col-cliente { min-width: 11rem; }
+        #instalaciones-view .inst-col-cliente { min-width: 10rem; }
         #instalaciones-view .inst-instalo { min-width: 7rem; }
         #instalaciones-view .inst-num { display: block; font-weight: 600; color: #111827; font-variant-numeric: tabular-nums; }
         #instalaciones-view .inst-sub { display: block; margin-top: 0.125rem; font-size: 0.8125rem; color: #6b7280; }
@@ -354,6 +446,22 @@
         #instalaciones-view .inst-datos { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem 1rem; margin: 0.75rem 0 0; }
         #instalaciones-view .inst-datos dt { font-size: 0.6875rem; font-weight: 500; letter-spacing: 0.03em; text-transform: uppercase; color: #9ca3af; }
         #instalaciones-view .inst-datos dd { margin: 0.125rem 0 0; font-size: 0.875rem; color: #1f2937; word-break: break-word; }
+        #instalaciones-view .inst-col-acciones { width: 1%; text-align: right; white-space: nowrap; }
+        #instalaciones-view .inst-tabla .inst-col-acciones { padding-left: 0.5rem; padding-right: 0.5rem; }
+        #instalaciones-view .inst-tabla td.inst-col-acciones { padding-top: 0.3125rem; padding-bottom: 0.3125rem; }
+        #instalaciones-view .inst-acciones-fila { display: inline-flex; gap: 0.125rem; }
+        #instalaciones-view .inst-accion { display: inline-flex; padding: 0.375rem; border: 0; border-radius: 0.375rem; background: none; color: #6b7280; }
+        #instalaciones-view .inst-accion:hover { color: #111827; background: #f3f4f6; }
+        #instalaciones-view .inst-accion-peligro:hover { color: #b91c1c; background: #fef2f2; }
+        #instalaciones-view .inst-accion svg { width: 1.125rem; height: 1.125rem; }
+        #instalaciones-view .inst-tarjeta-acciones { display: flex; justify-content: flex-end; gap: 1.25rem; margin-top: 0.75rem; padding-top: 0.625rem; border-top: 1px solid #f3f4f6; }
+        #instalaciones-view .inst-tarjeta-acciones .inst-enlace { padding: 0.25rem 0; font-size: 0.875rem; }
+        #instalaciones-view .inst-enlace-peligro { color: #b91c1c; }
+        #instalaciones-view .inst-enlace-peligro:hover { color: #991b1b; }
+        /* «Registrada» solo en pantallas anchas; en las demás queda en el título de la fecha */
+        @media (max-width: 1279px) {
+            #instalaciones-view .inst-col-registro { display: none; }
+        }
         #instalaciones-view .inst-paginacion { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; margin-top: 1.25rem; }
 
         /* Ventana de instaladores */
@@ -391,18 +499,20 @@
         /* Tailwind limita el ancho de las imágenes y desacomoda los mosaicos del mapa */
         #instalaciones-view .leaflet-container img { max-width: none !important; max-height: none !important; }
         #instalaciones-view .leaflet-container { font-family: inherit; }
-        #instalaciones-view .inst-acciones { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid #f3f4f6; }
         #instalaciones-view .inst-aviso { max-width: 36rem; margin-bottom: 1rem; padding: 0.75rem 1rem; border-radius: 0.5rem; background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; font-size: 0.875rem; }
         #instalaciones-view .inst-ubicacion { display: flex; align-items: flex-start; gap: 0.5rem; }
         #instalaciones-view .inst-ubicacion-campo { flex: 1 1 auto; min-width: 0; }
         #instalaciones-view .inst-ubicacion .btn { flex: none; white-space: nowrap; font-size: 0.875rem; padding-top: 0.4375rem; padding-bottom: 0.4375rem; }
         @media (min-width: 640px) {
-            #instalaciones-view .inst-card { padding: 1.5rem 1.75rem; }
+            #instalaciones-view .inst-fecha-campo { max-width: 14rem; }
         }
         @media (max-width: 639px) {
             /* Tarjetas solo en celular (con display fijo fuera de aquí ganarían a sm:hidden) */
             #instalaciones-view .inst-tarjetas { display: grid; gap: 0.75rem; }
-            #instalaciones-view .inst-acciones .btn { width: 100%; }
+            #instalaciones-view .inst-encabezado .btn { width: 100%; }
+            #instalaciones-view .registro-modal { padding: 0; }
+            #instalaciones-view .registro-panel { height: 100%; max-height: none; border-radius: 0; }
+            #instalaciones-view .registro-footer .btn { flex: 1 1 auto; white-space: nowrap; }
             #instalaciones-view .inst-ubicacion { flex-direction: column; align-items: stretch; }
             #instalaciones-view .mapa-modal { padding: 0; }
             #instalaciones-view .mapa-panel { height: 100%; max-height: none; border-radius: 0; }
@@ -420,6 +530,32 @@
             integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 
     <script>
+        function listaInstalaciones(inicial) {
+            return {
+                editar(datos) {
+                    window.dispatchEvent(new CustomEvent('editar-instalacion', { detail: datos }));
+                },
+
+                async eliminar(id, etiqueta) {
+                    const r = await Swal.fire({
+                        icon: 'warning',
+                        title: '¿Eliminar esta instalación?',
+                        text: etiqueta + '. La MAC y la IP del cliente no cambian. Esto no se puede deshacer.',
+                        showCancelButton: true,
+                        confirmButtonColor: '#d33',
+                        cancelButtonColor: '#3085d6',
+                        confirmButtonText: 'Sí, eliminar',
+                        cancelButtonText: 'Cancelar',
+                        focusCancel: true,
+                    });
+                    if (!r.isConfirmed) return;
+                    const form = this.$refs.formEliminar;
+                    form.action = inicial.urlBase + '/' + id;
+                    form.submit();
+                },
+            };
+        }
+
         function instalacionForm(inicial) {
             // El mapa y el marcador viven fuera del estado de Alpine: Leaflet no funciona bien dentro de sus proxies.
             let mapa = null;
@@ -428,6 +564,15 @@
             const CENTRO_ZONA = [21.298194, -100.526667]; // vista inicial cuando aún no hay punto marcado
 
             return {
+                registroAbierto: Boolean(inicial.abierto), // se reabre sola si el servidor devolvió errores
+                editandoId: inicial.editandoId || null,   // null = registrar nueva
+                erroresServidor: Boolean(inicial.abierto),
+                errorCoords: Boolean(inicial.errorCoords),
+                hoy: inicial.hoy,
+                fecha: String(inicial.fecha ?? ''),
+                urlStore: inicial.urlStore,
+                urlBase: inicial.urlBase,
+                focoPrevio: null,
                 numero: String(inicial.numero ?? ''),
                 coordenadas: String(inicial.coordenadas ?? ''),
                 cliente: { nombre: '', domicilio: '', mac: null, ip: null },
@@ -448,6 +593,83 @@
 
                 init() {
                     if (this.numero) this.buscarCliente();
+                    // Sin scroll de la página mientras la ventana está abierta
+                    this.$watch('registroAbierto', (abierto) => {
+                        document.documentElement.style.overflow = abierto ? 'hidden' : '';
+                    });
+                    if (this.registroAbierto) {
+                        document.documentElement.style.overflow = 'hidden';
+                        this.$nextTick(() => this.enfocarPrimerCampo());
+                    }
+                },
+
+                abrirRegistro() {
+                    // Si lo último fue editar, empezar en blanco; si no, se conserva lo que ya se había escrito.
+                    if (this.editandoId) this.limpiar();
+                    this.editandoId = null;
+                    this.mostrar();
+                },
+
+                abrirEdicion(d) {
+                    this.limpiarErrores();
+                    this.editandoId = d.id;
+                    this.numero = d.numero || '';
+                    this.fecha = d.fecha || this.hoy;
+                    this.$refs.mac.value = d.mac || '';
+                    this.$refs.ip.value = d.ip || '';
+                    this.coordenadas = d.coordenadas || '';
+                    this.instaladoresElegidos = (d.instaladores || []).map(String);
+                    this.errorFormato = false;
+                    this.buscarCliente();
+                    this.mostrar();
+                },
+
+                mostrar() {
+                    this.focoPrevio = document.activeElement;
+                    this.registroAbierto = true;
+                    this.$nextTick(() => this.enfocarPrimerCampo());
+                },
+
+                limpiar() {
+                    this.limpiarErrores();
+                    this.numero = '';
+                    this.fecha = this.hoy;
+                    this.$refs.mac.value = '';
+                    this.$refs.ip.value = '';
+                    this.coordenadas = '';
+                    this.instaladoresElegidos = [];
+                    this.cliente = { nombre: '', domicilio: '', mac: null, ip: null };
+                    this.estadoCliente = '';
+                    this.errorFormato = false;
+                },
+
+                // Quita los errores que mandó el servidor la vez anterior
+                limpiarErrores() {
+                    document.querySelectorAll('#instalaciones-view .registro-form .is-invalid').forEach((el) => el.classList.remove('is-invalid'));
+                    this.erroresServidor = false;
+                    this.errorNumero = false;
+                    this.errorCoords = false;
+                },
+
+                cerrarRegistro() {
+                    if (this.enviando) return;
+                    this.mapaAbierto = false;
+                    this.listaAbierta = false;
+                    this.registroAbierto = false;
+                    if (this.focoPrevio && document.contains(this.focoPrevio)) this.focoPrevio.focus();
+                },
+
+                // Esc cierra solo la ventana de más arriba (lista o mapa antes que el registro)
+                cerrarConEscape() {
+                    if (window.Swal && Swal.isVisible()) return;
+                    if (this.listaAbierta) this.listaAbierta = false;
+                    else if (this.mapaAbierto) this.mapaAbierto = false;
+                    else if (this.registroAbierto) this.cerrarRegistro();
+                },
+
+                enfocarPrimerCampo() {
+                    const campo = document.querySelector('#instalaciones-view .registro-form .is-invalid') || document.getElementById('numero_servicio');
+                    if (campo) campo.focus();
                 },
 
                 /**

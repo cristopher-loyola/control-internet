@@ -55,10 +55,10 @@ class TecnicoController extends Controller
     {
         $instaladores = Instalador::orderBy('nombre')->get(['id', 'nombre']);
 
-        // Lista de instalaciones registradas, la más reciente primero.
+        // Lista de instalaciones registradas, la instalación más reciente primero.
         $buscar = trim((string) $request->query('buscar', ''));
         $registradas = Instalacion::query()
-            ->with(['usuario:id,numero_servicio,nombre_cliente', 'registradoPor:id,name'])
+            ->with(['usuario:id,numero_servicio,nombre_cliente', 'registradoPor:id,name', 'instaladores:id'])
             ->when($buscar !== '', function ($consulta) use ($buscar) {
                 $hex = strtoupper(preg_replace('/[^0-9A-Fa-f]/', '', $buscar));
                 $consulta->where(function ($q) use ($buscar, $hex) {
@@ -75,10 +75,19 @@ class TecnicoController extends Controller
                     }
                 });
             })
-            ->latest('id')
+            ->orderByDesc('fecha_instalacion')
+            ->orderByDesc('id')
             ->paginate(15)
             ->withQueryString()
             ->fragment('registradas');
+
+        // Al eliminar la última de una página, volver a la última página que sí tiene filas.
+        if ($registradas->isEmpty() && $registradas->currentPage() > 1 && $registradas->lastPage() >= 1) {
+            session()->reflash();
+
+            return redirect($registradas->url($registradas->lastPage()));
+        }
+
         $totalRegistradas = $buscar === '' ? $registradas->total() : Instalacion::count();
 
         return view('tecnico.instalaciones', compact('instaladores', 'registradas', 'buscar', 'totalRegistradas'));
@@ -141,11 +150,103 @@ class TecnicoController extends Controller
      */
     public function instalacionesStore(Request $request)
     {
-        // Se valida una copia normalizada; si hay errores, el formulario regresa con lo que escribió el técnico.
+        [$datos, $cliente, $instaladores, $coordenadas] = $this->validarInstalacion($request);
+
+        DB::transaction(function () use ($cliente, $instaladores, $datos, $coordenadas, $request) {
+            $instalacion = Instalacion::create([
+                'usuario_id' => $cliente->id,
+                'fecha_instalacion' => $datos['fecha_instalacion'],
+                'mac' => $datos['mac'],
+                'ip' => $datos['ip'],
+                'coordenadas' => $coordenadas,
+                // Nombres como texto: se conservan aunque después se quite a alguien de la lista.
+                'instalador' => $instaladores->pluck('nombre')->implode(', '),
+                'registrado_por' => $request->user()->id,
+            ]);
+            $instalacion->instaladores()->attach($instaladores->pluck('id'));
+
+            // Si no se escribió IP, el cliente conserva la que ya tenía.
+            $this->actualizarRedCliente($cliente, $datos['ip'] ?? $cliente->ip, $datos['mac']);
+        });
+
+        return redirect()->route('tecnico.instalaciones.index')
+            ->with('aviso_instalacion', ['titulo' => 'Instalación registrada', 'detalle' => $this->etiquetaCliente($cliente)]);
+    }
+
+    /**
+     * Corrige una instalación. Si cambian la MAC, la IP o el cliente, también se actualiza la ficha del cliente.
+     */
+    public function instalacionesUpdate(Request $request, int $id)
+    {
+        $instalacion = Instalacion::with('instaladores:id,nombre')->findOrFail($id);
+        [$datos, $cliente, $instaladores, $coordenadas] = $this->validarInstalacion($request);
+
+        DB::transaction(function () use ($instalacion, $cliente, $instaladores, $datos, $coordenadas) {
+            // Quien ya no está en la lista no aparece entre las casillas; su nombre se conserva.
+            $yaNoEnLista = collect(explode(',', (string) $instalacion->instalador))
+                ->map(fn ($nombre) => trim($nombre))
+                ->filter()
+                ->diff($instalacion->instaladores->pluck('nombre'));
+            $nombres = $instaladores->pluck('nombre')
+                ->merge($yaNoEnLista)
+                ->unique()
+                ->sort(fn ($a, $b) => strnatcasecmp($a, $b))
+                ->values();
+
+            $cambioRed = (int) $instalacion->usuario_id !== (int) $cliente->id
+                || $instalacion->mac !== $datos['mac']
+                || $instalacion->ip !== $datos['ip'];
+
+            $instalacion->update([
+                'usuario_id' => $cliente->id,
+                'fecha_instalacion' => $datos['fecha_instalacion'],
+                'mac' => $datos['mac'],
+                'ip' => $datos['ip'],
+                'coordenadas' => $coordenadas,
+                'instalador' => $nombres->implode(', '),
+            ]);
+            $instalacion->instaladores()->sync($instaladores->pluck('id'));
+
+            // Solo si se corrigió la red o el cliente, y la ficha aún no tiene esos datos
+            // (cambiar solo la fecha no debe pisar una MAC que se haya puesto después en Clientes).
+            $ipNueva = $datos['ip'] ?? $cliente->ip;
+            if ($cambioRed && ($cliente->mac !== $datos['mac'] || $cliente->ip !== $ipNueva)) {
+                $this->actualizarRedCliente($cliente, $ipNueva, $datos['mac']);
+            }
+        });
+
+        return back()->with('aviso_instalacion', ['titulo' => 'Instalación actualizada', 'detalle' => $this->etiquetaCliente($cliente)]);
+    }
+
+    /**
+     * Elimina el registro de la instalación. La MAC y la IP del cliente no cambian.
+     */
+    public function instalacionesDestroy(int $id)
+    {
+        $instalacion = Instalacion::with('usuario:id,numero_servicio,nombre_cliente')->findOrFail($id);
+        $detalle = $instalacion->usuario ? $this->etiquetaCliente($instalacion->usuario) : 'Cliente no encontrado';
+
+        DB::transaction(function () use ($instalacion) {
+            $instalacion->instaladores()->detach();
+            $instalacion->delete();
+        });
+
+        return back()->with('aviso_instalacion', ['titulo' => 'Instalación eliminada', 'detalle' => $detalle]);
+    }
+
+    /**
+     * Valida el formulario de Registrar / Editar.
+     * Se valida una copia normalizada; si hay errores, el formulario regresa con lo que escribió el técnico.
+     *
+     * @return array{0: array, 1: Usuario, 2: \Illuminate\Support\Collection, 3: string}
+     */
+    private function validarInstalacion(Request $request): array
+    {
         $macEscrita = trim((string) $request->input('mac'));
         $macLimpia = strtoupper(preg_replace('/[^0-9A-Fa-f]/', '', $macEscrita));
         $normalizados = [
             'numero_servicio' => trim((string) $request->input('numero_servicio')) ?: null,
+            'fecha_instalacion' => trim((string) $request->input('fecha_instalacion')) ?: null,
             'mac' => strlen($macLimpia) === 12 ? implode(':', str_split($macLimpia, 2)) : ($macEscrita ?: null),
             'ip' => trim((string) $request->input('ip')) ?: null,
             'coordenadas' => trim((string) $request->input('coordenadas')) ?: null,
@@ -154,6 +255,7 @@ class TecnicoController extends Controller
 
         $datos = Validator::make($normalizados, [
             'numero_servicio' => ['required', 'integer', 'exists:usuarios,numero_servicio'],
+            'fecha_instalacion' => ['required', 'date_format:Y-m-d', 'after_or_equal:2000-01-01', 'before_or_equal:today'],
             'mac' => ['required', 'regex:/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/'],
             'ip' => ['nullable', 'ip'],
             'coordenadas' => ['required', 'string', function ($atributo, $valor, $fallar) {
@@ -167,6 +269,10 @@ class TecnicoController extends Controller
             'numero_servicio.required' => 'Escribe el número de servicio del cliente.',
             'numero_servicio.integer' => 'El número de servicio solo lleva dígitos.',
             'numero_servicio.exists' => 'No hay ningún cliente con ese número.',
+            'fecha_instalacion.required' => 'Elige el día de la instalación.',
+            'fecha_instalacion.date_format' => 'La fecha no es válida.',
+            'fecha_instalacion.after_or_equal' => 'La fecha no es válida.',
+            'fecha_instalacion.before_or_equal' => 'La fecha no puede ser después de hoy.',
             'mac.required' => 'Escribe la MAC del equipo.',
             'mac.regex' => 'La MAC debe tener 12 caracteres entre 0-9 y A-F.',
             'ip.ip' => 'La IP no es válida.',
@@ -179,24 +285,12 @@ class TecnicoController extends Controller
         $instaladores = Instalador::whereIn('id', $datos['instaladores'])->orderBy('nombre')->get(['id', 'nombre']);
         [$lat, $lng] = $this->parsearCoordenadas($datos['coordenadas']);
 
-        DB::transaction(function () use ($cliente, $instaladores, $datos, $lat, $lng, $request) {
-            $instalacion = Instalacion::create([
-                'usuario_id' => $cliente->id,
-                'mac' => $datos['mac'],
-                'ip' => $datos['ip'],
-                'coordenadas' => sprintf('%.6f,%.6f', $lat, $lng),
-                // Nombres como texto: se conservan aunque después se quite a alguien de la lista.
-                'instalador' => $instaladores->pluck('nombre')->implode(', '),
-                'registrado_por' => $request->user()->id,
-            ]);
-            $instalacion->instaladores()->attach($instaladores->pluck('id'));
+        return [$datos, $cliente, $instaladores, sprintf('%.6f,%.6f', $lat, $lng)];
+    }
 
-            // Si no se escribió IP, el cliente conserva la que ya tenía.
-            $this->actualizarRedCliente($cliente, $datos['ip'] ?? $cliente->ip, $datos['mac']);
-        });
-
-        return redirect()->route('tecnico.instalaciones.index')
-            ->with('instalacion_registrada', $cliente->numero_servicio . ' · ' . $cliente->nombre_cliente);
+    private function etiquetaCliente(Usuario $cliente): string
+    {
+        return $cliente->numero_servicio . ' · ' . $cliente->nombre_cliente;
     }
 
     /**

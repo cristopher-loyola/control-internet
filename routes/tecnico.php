@@ -21,6 +21,8 @@ Route::middleware(['auth', 'role:tecnico'])
         Route::get('/instalaciones', [TecnicoController::class, 'instalaciones'])->name('instalaciones.index');
         Route::get('/instalaciones/cliente', [TecnicoController::class, 'instalacionesCliente'])->name('instalaciones.cliente');
         Route::post('/instalaciones', [TecnicoController::class, 'instalacionesStore'])->name('instalaciones.store');
+        Route::put('/instalaciones/{id}', [TecnicoController::class, 'instalacionesUpdate'])->whereNumber('id')->name('instalaciones.update');
+        Route::delete('/instalaciones/{id}', [TecnicoController::class, 'instalacionesDestroy'])->whereNumber('id')->name('instalaciones.destroy');
         Route::post('/instalaciones/instaladores', [TecnicoController::class, 'instaladoresStore'])->name('instalaciones.instaladores.store');
         Route::delete('/instalaciones/instaladores/{id}', [TecnicoController::class, 'instaladoresDestroy'])->whereNumber('id')->name('instalaciones.instaladores.destroy');
 

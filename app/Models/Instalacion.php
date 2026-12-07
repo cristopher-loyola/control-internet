@@ -13,6 +13,7 @@ class Instalacion extends Model
 
     protected $fillable = [
         'usuario_id',
+        'fecha_instalacion',
         'mac',
         'ip',
         'fecha_contratacion',
@@ -22,6 +23,16 @@ class Instalacion extends Model
         'registrado_por',
         'foto',
     ];
+
+    /**
+     * Día de la instalación como dd/mm/aaaa. Sin cast `date` a propósito: ese cast guarda "aaaa-mm-dd 00:00:00".
+     */
+    public function fechaInstalacionTexto(): ?string
+    {
+        return $this->fecha_instalacion
+            ? \Illuminate\Support\Carbon::parse($this->fecha_instalacion)->format('d/m/Y')
+            : null;
+    }
 
     public function usuario()
     {
