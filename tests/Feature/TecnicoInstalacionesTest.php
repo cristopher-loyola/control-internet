@@ -1,0 +1,103 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Cortador;
+use App\Models\User;
+use App\Models\Usuario;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class TecnicoInstalacionesTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_tecnico_registra_instalacion_y_actualiza_mac_e_ip_del_cliente(): void
+    {
+        $tecnico = User::factory()->create(['role' => 'tecnico']);
+        $cliente = Usuario::factory()->create(['numero_servicio' => 5501, 'mac' => null, 'ip' => '10.0.0.1']);
+        $instalador = Cortador::create(['nombre' => 'Instalador Prueba']);
+
+        $this->actingAs($tecnico)
+            ->post(route('tecnico.instalaciones.store'), [
+                'numero_servicio' => '5501',
+                'mac' => 'a1b2c3d4e5f6',
+                'ip' => '10.0.0.25',
+                'coordenadas' => '21.1234567, -101.6543210',
+                'cortador_id' => $instalador->id,
+            ])
+            ->assertRedirect(route('tecnico.instalaciones.index'))
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('instalaciones', [
+            'usuario_id' => $cliente->id,
+            'mac' => 'A1:B2:C3:D4:E5:F6',
+            'ip' => '10.0.0.25',
+            'coordenadas' => '21.123457,-101.654321',
+            'cortador_id' => $instalador->id,
+            'instalador' => 'Instalador Prueba',
+            'registrado_por' => $tecnico->id,
+        ]);
+        $this->assertDatabaseHas('usuarios', ['id' => $cliente->id, 'mac' => 'A1:B2:C3:D4:E5:F6', 'ip' => '10.0.0.25']);
+        $this->assertDatabaseHas('usuarios_historial', ['usuario_original_id' => $cliente->id, 'accion' => 'Actualizado']);
+    }
+
+    public function test_sin_ip_el_cliente_conserva_la_que_tenia(): void
+    {
+        $tecnico = User::factory()->create(['role' => 'tecnico']);
+        $cliente = Usuario::factory()->create(['numero_servicio' => 5502, 'ip' => '10.0.0.9']);
+        $instalador = Cortador::create(['nombre' => 'Instalador Dos']);
+
+        $this->actingAs($tecnico)->post(route('tecnico.instalaciones.store'), [
+            'numero_servicio' => '5502',
+            'mac' => 'AA:BB:CC:DD:EE:FF',
+            'ip' => '',
+            'coordenadas' => '21.1, -101.6',
+            'cortador_id' => $instalador->id,
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('instalaciones', ['usuario_id' => $cliente->id, 'ip' => null]);
+        $this->assertDatabaseHas('usuarios', ['id' => $cliente->id, 'mac' => 'AA:BB:CC:DD:EE:FF', 'ip' => '10.0.0.9']);
+    }
+
+    public function test_datos_invalidos_no_guardan_nada(): void
+    {
+        $tecnico = User::factory()->create(['role' => 'tecnico']);
+
+        $this->actingAs($tecnico)
+            ->from(route('tecnico.instalaciones.index'))
+            ->post(route('tecnico.instalaciones.store'), [
+                'numero_servicio' => '999999',
+                'mac' => 'ZZ12',
+                'ip' => '300.1.1.1',
+                'coordenadas' => '500, 20',
+                'cortador_id' => '',
+            ])
+            ->assertRedirect(route('tecnico.instalaciones.index'))
+            ->assertSessionHasErrors(['numero_servicio', 'mac', 'ip', 'coordenadas', 'cortador_id']);
+
+        $this->assertDatabaseCount('instalaciones', 0);
+    }
+
+    public function test_otros_perfiles_no_pueden_entrar(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)->get(route('tecnico.instalaciones.index'))->assertForbidden();
+    }
+
+    public function test_busqueda_de_cliente_por_numero(): void
+    {
+        $tecnico = User::factory()->create(['role' => 'tecnico']);
+        Usuario::factory()->create(['numero_servicio' => 5503, 'nombre_cliente' => 'Cliente Prueba', 'mac' => '-']);
+
+        $this->actingAs($tecnico)
+            ->getJson(route('tecnico.instalaciones.cliente', ['numero' => 5503]))
+            ->assertOk()
+            ->assertJson(['ok' => true, 'nombre' => 'Cliente Prueba', 'mac' => null]);
+
+        $this->actingAs($tecnico)
+            ->getJson(route('tecnico.instalaciones.cliente', ['numero' => 404404]))
+            ->assertNotFound();
+    }
+}

@@ -17,6 +17,11 @@ Route::middleware(['auth', 'role:tecnico'])
         Route::get('/clientes/{id}', [TecnicoController::class, 'clientesShow'])->name('clientes.show');
         Route::get('/clientes/{numero}/historial', [TecnicoController::class, 'clientesHistorial'])->name('clientes.historial');
 
+        // Módulo de Instalaciones: registrar MAC, IP, ubicación e instalador de un cliente
+        Route::get('/instalaciones', [TecnicoController::class, 'instalaciones'])->name('instalaciones.index');
+        Route::get('/instalaciones/cliente', [TecnicoController::class, 'instalacionesCliente'])->name('instalaciones.cliente');
+        Route::post('/instalaciones', [TecnicoController::class, 'instalacionesStore'])->name('instalaciones.store');
+
         // Módulo de Cortes (para perfil tecnico)
         Route::get('/cortes', [CortesController::class, 'index'])->name('cortes.index');
         Route::get('/cortes/export/pdf', [TecnicoController::class, 'exportCortesPdf'])->name('cortes.export.pdf');

@@ -7,7 +7,10 @@ use Illuminate\Http\Request;
 use App\Models\Usuario;
 use App\Models\HistorialUsuario;
 use App\Models\Cortador;
+use App\Models\Instalacion;
 use App\Services\MorosidadService;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use App\Services\CortesExcelExporter;
 use Dompdf\Dompdf;
 use Dompdf\Options;
@@ -42,6 +45,124 @@ class TecnicoController extends Controller
     public function index()
     {
         return redirect()->route('tecnico.clientes.index');
+    }
+
+    /**
+     * Formulario para registrar una instalación terminada.
+     */
+    public function instalaciones()
+    {
+        $cortadores = Cortador::orderBy('nombre')->get(['id', 'nombre']);
+
+        return view('tecnico.instalaciones', compact('cortadores'));
+    }
+
+    /**
+     * Busca un cliente por número de servicio para confirmar a quién se le instaló.
+     */
+    public function instalacionesCliente(Request $request)
+    {
+        $numero = (int) preg_replace('/\D/', '', (string) $request->query('numero', ''));
+        $cliente = $numero > 0
+            ? Usuario::where('numero_servicio', $numero)->first(['id', 'numero_servicio', 'nombre_cliente', 'domicilio', 'comunidad', 'mac', 'ip'])
+            : null;
+
+        if (! $cliente) {
+            return response()->json(['ok' => false], 404);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'nombre' => $cliente->nombre_cliente,
+            'domicilio' => $this->valorRed($cliente->domicilio) ?? $this->valorRed($cliente->comunidad),
+            'mac' => $this->valorRed($cliente->mac),
+            'ip' => $this->valorRed($cliente->ip),
+        ]);
+    }
+
+    /**
+     * Registra la instalación y copia la MAC (y la IP, si se escribió) a la ficha del cliente.
+     */
+    public function instalacionesStore(Request $request)
+    {
+        // Se valida una copia normalizada; si hay errores, el formulario regresa con lo que escribió el técnico.
+        $macEscrita = trim((string) $request->input('mac'));
+        $macLimpia = strtoupper(preg_replace('/[^0-9A-Fa-f]/', '', $macEscrita));
+        $normalizados = [
+            'numero_servicio' => trim((string) $request->input('numero_servicio')) ?: null,
+            'mac' => strlen($macLimpia) === 12 ? implode(':', str_split($macLimpia, 2)) : ($macEscrita ?: null),
+            'ip' => trim((string) $request->input('ip')) ?: null,
+            'coordenadas' => trim((string) $request->input('coordenadas')) ?: null,
+            'cortador_id' => $request->input('cortador_id') ?: null,
+        ];
+
+        $datos = Validator::make($normalizados, [
+            'numero_servicio' => ['required', 'integer', 'exists:usuarios,numero_servicio'],
+            'mac' => ['required', 'regex:/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/'],
+            'ip' => ['nullable', 'ip'],
+            'coordenadas' => ['required', 'string', function ($atributo, $valor, $fallar) {
+                if (! $this->parsearCoordenadas($valor)) {
+                    $fallar('Escribe la ubicación como latitud, longitud (ej. 21.123456, -101.654321).');
+                }
+            }],
+            'cortador_id' => ['required', 'integer', 'exists:cortadores,id'],
+        ], [
+            'numero_servicio.required' => 'Escribe el número de servicio del cliente.',
+            'numero_servicio.integer' => 'El número de servicio solo lleva dígitos.',
+            'numero_servicio.exists' => 'No hay ningún cliente con ese número.',
+            'mac.required' => 'Escribe la MAC del equipo.',
+            'mac.regex' => 'La MAC debe tener 12 caracteres entre 0-9 y A-F.',
+            'ip.ip' => 'La IP no es válida.',
+            'coordenadas.required' => 'Falta la ubicación.',
+            'cortador_id.required' => 'Elige quién hizo la instalación.',
+            'cortador_id.exists' => 'Elige quién hizo la instalación.',
+        ])->validate();
+
+        $cliente = Usuario::where('numero_servicio', $datos['numero_servicio'])->firstOrFail();
+        $cortador = Cortador::findOrFail($datos['cortador_id']);
+        [$lat, $lng] = $this->parsearCoordenadas($datos['coordenadas']);
+
+        DB::transaction(function () use ($cliente, $cortador, $datos, $lat, $lng, $request) {
+            Instalacion::create([
+                'usuario_id' => $cliente->id,
+                'mac' => $datos['mac'],
+                'ip' => $datos['ip'],
+                'coordenadas' => sprintf('%.6f,%.6f', $lat, $lng),
+                'cortador_id' => $cortador->id,
+                'instalador' => $cortador->nombre,
+                'registrado_por' => $request->user()->id,
+            ]);
+
+            // Si no se escribió IP, el cliente conserva la que ya tenía.
+            $this->actualizarRedCliente($cliente, $datos['ip'] ?? $cliente->ip, $datos['mac']);
+        });
+
+        return redirect()->route('tecnico.instalaciones.index')
+            ->with('instalacion_registrada', $cliente->numero_servicio . ' · ' . $cliente->nombre_cliente);
+    }
+
+    /**
+     * "21.12, -101.65" → [21.12, -101.65]; null si no es una coordenada válida.
+     */
+    private function parsearCoordenadas(?string $texto): ?array
+    {
+        if (! preg_match('/^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$/', (string) $texto, $m)) {
+            return null;
+        }
+
+        [$lat, $lng] = [(float) $m[1], (float) $m[2]];
+
+        return abs($lat) <= 90 && abs($lng) <= 180 ? [$lat, $lng] : null;
+    }
+
+    /**
+     * En la BD muchos clientes tienen "-" como MAC/IP vacía.
+     */
+    private function valorRed(?string $valor): ?string
+    {
+        $valor = trim((string) $valor);
+
+        return in_array($valor, ['', '-'], true) ? null : $valor;
     }
 
     public function create()
@@ -161,7 +282,21 @@ class TecnicoController extends Controller
 
         $cliente = Usuario::findOrFail($request->input('id'));
 
-        // Guardar historial antes de actualizar
+        // Actualizar solo IP y MAC
+        $macClean = strtoupper(preg_replace('/[^0-9A-Fa-f]/', '', (string) $request->input('mac', '')));
+        $mac = $macClean !== '' ? implode(':', str_split(substr($macClean, 0, 12), 2)) : null;
+        $this->actualizarRedCliente($cliente, $request->input('ip'), $mac);
+
+        // Regresa a donde estaba (misma página y filtros de la lista, o la ficha del cliente)
+        return back()->with('status', 'cliente-actualizado');
+    }
+
+    /**
+     * Guarda IP y MAC en el cliente, dejando antes una copia en su historial.
+     * La usan "Editar" de Clientes y el registro de Instalaciones.
+     */
+    private function actualizarRedCliente(Usuario $cliente, ?string $ip, ?string $mac): void
+    {
         HistorialUsuario::create([
             'numero_servicio' => $cliente->numero_servicio,
             'nombre_cliente' => $cliente->nombre_cliente,
@@ -173,14 +308,9 @@ class TecnicoController extends Controller
             'accion' => 'Actualizado',
         ]);
 
-        // Actualizar solo IP y MAC
-        $cliente->ip = $request->input('ip');
-        $macClean = strtoupper(preg_replace('/[^0-9A-Fa-f]/', '', (string) $request->input('mac', '')));
-        $cliente->mac = $macClean !== '' ? implode(':', str_split(substr($macClean, 0, 12), 2)) : null;
+        $cliente->ip = $ip;
+        $cliente->mac = $mac;
         $cliente->save();
-
-        // Regresa a donde estaba (misma página y filtros de la lista, o la ficha del cliente)
-        return back()->with('status', 'cliente-actualizado');
     }
 
     /**
