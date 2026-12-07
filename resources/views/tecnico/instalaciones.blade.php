@@ -76,21 +76,49 @@
                     <label for="coordenadas" class="inst-label">Ubicación</label>
                     <div class="inst-ubicacion">
                         <div class="inst-ubicacion-campo">
-                            <input type="text" id="coordenadas" name="coordenadas" autocomplete="off" spellcheck="false"
-                                   x-model="coordenadas"
-                                   class="form-control inst-mono @error('coordenadas') is-invalid @enderror" placeholder="21.123456, -101.654321" required>
+                            <input type="text" id="coordenadas" name="coordenadas" readonly
+                                   x-model="coordenadas" x-ref="coordenadas" x-on:click="abrirMapa()"
+                                   class="form-control inst-mono inst-solo-lectura @error('coordenadas') is-invalid @enderror" placeholder="Sin marcar">
                             @error('coordenadas')
                                 <div class="invalid-feedback">{{ $message }}</div>
                             @enderror
                         </div>
-                        <button type="button" class="btn btn-outline-secondary" x-on:click="usarUbicacion()" x-bind:disabled="ubicando">
-                            <span x-text="ubicando ? 'Obteniendo…' : 'Usar mi ubicación'">Usar mi ubicación</span>
+                        <button type="button" class="btn btn-outline-secondary" x-on:click="abrirMapa()">
+                            <span x-text="coordenadas ? 'Cambiar' : 'Elegir en el mapa'">Elegir en el mapa</span>
                         </button>
                     </div>
-                    <p class="inst-ayuda" x-show="mensajeUbicacion || enlaceMapa" x-cloak>
-                        <span x-text="mensajeUbicacion" x-bind:class="errorUbicacion ? 'inst-error' : ''"></span>
-                        <a x-show="enlaceMapa" x-bind:href="enlaceMapa" target="_blank" rel="noopener noreferrer" class="inst-mapa">Ver en mapa</a>
-                    </p>
+                </div>
+
+                {{-- Ventana con el mapa para marcar la ubicación --}}
+                <div x-show="mapaAbierto" x-cloak x-transition.opacity
+                     x-on:click.self="mapaAbierto = false"
+                     x-on:keydown.escape.window="mapaAbierto = false"
+                     class="mapa-modal">
+                    <div class="mapa-panel" role="dialog" aria-modal="true" aria-labelledby="mapa-titulo">
+                        <div class="mapa-header">
+                            <div>
+                                <h3 id="mapa-titulo" class="mapa-titulo">Ubicación de la instalación</h3>
+                                <p class="mapa-sub">Toca el mapa para marcar el punto. Puedes arrastrar el marcador para ajustarlo.</p>
+                            </div>
+                            <button type="button" class="mapa-cerrar" x-on:click="mapaAbierto = false" aria-label="Cerrar">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                            </button>
+                        </div>
+                        <div class="mapa-contenedor">
+                            <div class="mapa-lienzo" x-ref="mapa"></div>
+                            <div class="mapa-capas" role="group" aria-label="Tipo de mapa">
+                                <button type="button" x-on:click="cambiarCapa('mapa')" x-bind:class="capa === 'mapa' && 'activa'" x-bind:aria-pressed="capa === 'mapa'">Mapa</button>
+                                <button type="button" x-on:click="cambiarCapa('satelite')" x-bind:class="capa === 'satelite' && 'activa'" x-bind:aria-pressed="capa === 'satelite'">Satélite</button>
+                            </div>
+                        </div>
+                        <div class="mapa-footer">
+                            <span class="mapa-coords" x-text="temporal ? formatear(temporal) : 'Sin marcar'"></span>
+                            <div class="mapa-botones">
+                                <button type="button" class="btn btn-light" x-on:click="mapaAbierto = false">Cancelar</button>
+                                <button type="button" class="btn btn-success" x-on:click="confirmarMapa()" x-bind:disabled="!temporal">Usar esta ubicación</button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 {{-- Instalador --}}
@@ -129,7 +157,29 @@
         #instalaciones-view .inst-cliente { color: #374151; }
         #instalaciones-view .inst-sep { margin: 0 0.375rem; color: #d1d5db; }
         #instalaciones-view .inst-error { color: #b91c1c; }
-        #instalaciones-view .inst-mapa { margin-left: 0.5rem; color: #15803d; text-decoration: underline; text-underline-offset: 2px; }
+        #instalaciones-view .inst-solo-lectura { background-color: #fff; cursor: pointer; }
+
+        /* Ventana del mapa */
+        #instalaciones-view .mapa-modal { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(17, 24, 39, 0.45); }
+        #instalaciones-view .mapa-panel { display: flex; flex-direction: column; width: 100%; max-width: 48rem; max-height: calc(100vh - 2rem); overflow: hidden; background: #fff; border-radius: 0.75rem; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.12); }
+        #instalaciones-view .mapa-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem; border-bottom: 1px solid #f3f4f6; }
+        #instalaciones-view .mapa-titulo { margin: 0; font-size: 1rem; font-weight: 600; color: #111827; }
+        #instalaciones-view .mapa-sub { margin: 0.25rem 0 0; font-size: 0.8125rem; color: #6b7280; }
+        #instalaciones-view .mapa-cerrar { flex: none; display: inline-flex; padding: 0.25rem; border: 0; border-radius: 0.375rem; background: none; color: #9ca3af; }
+        #instalaciones-view .mapa-cerrar:hover { color: #374151; background: #f3f4f6; }
+        #instalaciones-view .mapa-cerrar svg { width: 1.25rem; height: 1.25rem; }
+        #instalaciones-view .mapa-contenedor { position: relative; }
+        #instalaciones-view .mapa-lienzo { height: min(60vh, 32rem); background: #f3f4f6; }
+        #instalaciones-view .mapa-capas { position: absolute; top: 0.625rem; right: 0.625rem; z-index: 1000; display: flex; padding: 2px; background: #fff; border-radius: 0.375rem; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25); }
+        #instalaciones-view .mapa-capas button { padding: 0.3125rem 0.75rem; border: 0; border-radius: 0.25rem; background: none; font-size: 0.8125rem; font-weight: 500; color: #374151; }
+        #instalaciones-view .mapa-capas button.activa { background: #166534; color: #fff; }
+        #instalaciones-view .mapa-footer { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1.25rem; border-top: 1px solid #f3f4f6; }
+        #instalaciones-view .mapa-coords { flex: 1 1 auto; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.8125rem; color: #6b7280; }
+        #instalaciones-view .mapa-botones { display: flex; gap: 0.5rem; }
+        #instalaciones-view .mapa-botones .btn { font-size: 0.875rem; white-space: nowrap; }
+        /* Tailwind limita el ancho de las imágenes y desacomoda los mosaicos del mapa */
+        #instalaciones-view .leaflet-container img { max-width: none !important; max-height: none !important; }
+        #instalaciones-view .leaflet-container { font-family: inherit; }
         #instalaciones-view .inst-acciones { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid #f3f4f6; }
         #instalaciones-view .inst-aviso { max-width: 36rem; margin-bottom: 1rem; padding: 0.75rem 1rem; border-radius: 0.5rem; background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; font-size: 0.875rem; }
         #instalaciones-view .inst-ubicacion { display: flex; align-items: flex-start; gap: 0.5rem; }
@@ -141,20 +191,38 @@
         @media (max-width: 639px) {
             #instalaciones-view .inst-acciones .btn { width: 100%; }
             #instalaciones-view .inst-ubicacion { flex-direction: column; align-items: stretch; }
+            #instalaciones-view .mapa-modal { padding: 0; }
+            #instalaciones-view .mapa-panel { height: 100%; max-height: none; border-radius: 0; }
+            #instalaciones-view .mapa-contenedor { flex: 1 1 auto; display: flex; flex-direction: column; }
+            #instalaciones-view .mapa-lienzo { flex: 1 1 auto; height: auto; }
+            #instalaciones-view .mapa-footer { flex-direction: column; align-items: stretch; }
+            #instalaciones-view .mapa-botones .btn { flex: 1 1 0; }
         }
     </style>
 
+    {{-- Mapa: Leaflet con mosaicos de OpenStreetMap (sin clave ni costo) --}}
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
     <script>
         function instalacionForm(inicial) {
+            // El mapa y el marcador viven fuera del estado de Alpine: Leaflet no funciona bien dentro de sus proxies.
+            let mapa = null;
+            let marcador = null;
+            let capas = null;
+            const CENTRO_ZONA = [21.298194, -100.526667]; // vista inicial cuando aún no hay punto marcado
+
             return {
                 numero: String(inicial.numero ?? ''),
                 coordenadas: String(inicial.coordenadas ?? ''),
                 cliente: { nombre: '', domicilio: '', mac: null, ip: null },
                 estadoCliente: '',
                 errorNumero: Boolean(inicial.errorNumero), // el servidor ya muestra su propio mensaje
-                ubicando: false,
-                mensajeUbicacion: '',
-                errorUbicacion: false,
+                mapaAbierto: false,
+                temporal: null, // [lat, lng] marcado en la ventana, aún sin confirmar
+                capa: localStorage.getItem('instalaciones.capa') === 'satelite' ? 'satelite' : 'mapa',
                 enviando: false,
                 peticion: 0,
 
@@ -162,9 +230,13 @@
                     if (this.numero) this.buscarCliente();
                 },
 
-                get enlaceMapa() {
-                    const m = this.coordenadas.match(/^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$/);
-                    return m ? `https://www.google.com/maps?q=${m[1]},${m[2]}` : '';
+                parsear(texto) {
+                    const m = String(texto).match(/^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$/);
+                    return m ? [parseFloat(m[1]), parseFloat(m[2])] : null;
+                },
+
+                formatear([lat, lng]) {
+                    return `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
                 },
 
                 async buscarCliente() {
@@ -191,31 +263,80 @@
                     return limpia.length === 12 ? limpia.match(/.{2}/g).join(':') : valor.trim();
                 },
 
-                usarUbicacion() {
-                    this.errorUbicacion = false;
-                    if (!window.isSecureContext || !navigator.geolocation) {
-                        this.errorUbicacion = true;
-                        this.mensajeUbicacion = 'La ubicación automática necesita HTTPS. Escríbela a mano.';
+                abrirMapa() {
+                    if (!window.L) {
+                        Swal.fire({ icon: 'error', title: 'No se pudo cargar el mapa', text: 'Revisa la conexión a internet e intenta de nuevo.' });
                         return;
                     }
-                    this.ubicando = true;
-                    this.mensajeUbicacion = '';
-                    navigator.geolocation.getCurrentPosition(
-                        (pos) => {
-                            this.ubicando = false;
-                            this.coordenadas = `${pos.coords.latitude.toFixed(6)}, ${pos.coords.longitude.toFixed(6)}`;
-                            this.mensajeUbicacion = `Precisión ±${Math.round(pos.coords.accuracy)} m`;
-                        },
-                        (err) => {
-                            this.ubicando = false;
-                            this.errorUbicacion = true;
-                            this.mensajeUbicacion = {
-                                1: 'Permiso de ubicación denegado. Actívalo en el navegador o escríbela a mano.',
-                                3: 'Tardó demasiado. Intenta de nuevo o escríbela a mano.',
-                            }[err.code] || 'No se pudo obtener la ubicación. Escríbela a mano.';
-                        },
-                        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
-                    );
+                    const actual = this.parsear(this.coordenadas);
+                    this.temporal = actual;
+                    this.mapaAbierto = true;
+
+                    this.$nextTick(() => {
+                        if (!mapa) {
+                            mapa = L.map(this.$refs.mapa).setView(actual || CENTRO_ZONA, actual ? 17 : 14);
+                            mapa.attributionControl.setPrefix(false);
+                            capas = {
+                                mapa: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                                    maxZoom: 19,
+                                    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
+                                }),
+                                // Imagen satelital de Esri + nombres de lugares encima
+                                satelite: L.layerGroup([
+                                    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                                        maxZoom: 19,
+                                        maxNativeZoom: 18,
+                                        attribution: 'Imágenes &copy; Esri, Maxar, Earthstar Geographics',
+                                    }),
+                                    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+                                        maxZoom: 19,
+                                        maxNativeZoom: 18,
+                                    }),
+                                ]),
+                            };
+                            capas[this.capa].addTo(mapa);
+                            mapa.on('click', (e) => this.marcar([e.latlng.lat, e.latlng.lng]));
+                        } else if (actual) {
+                            mapa.setView(actual, Math.max(mapa.getZoom(), 17));
+                        }
+
+                        if (actual) {
+                            this.marcar(actual);
+                        } else if (marcador) {
+                            marcador.remove();
+                            marcador = null;
+                        }
+                        // El mapa se crea con la ventana animándose; recalcular su tamaño al terminar.
+                        setTimeout(() => mapa.invalidateSize(), 200);
+                    });
+                },
+
+                cambiarCapa(nombre) {
+                    if (!capas || nombre === this.capa) return;
+                    mapa.removeLayer(capas[this.capa]);
+                    capas[nombre].addTo(mapa);
+                    this.capa = nombre;
+                    try { localStorage.setItem('instalaciones.capa', nombre); } catch (e) {}
+                },
+
+                marcar(punto) {
+                    this.temporal = punto;
+                    if (marcador) {
+                        marcador.setLatLng(punto);
+                        return;
+                    }
+                    marcador = L.marker(punto, { draggable: true, keyboard: false }).addTo(mapa);
+                    marcador.on('dragend', () => {
+                        const p = marcador.getLatLng();
+                        this.temporal = [p.lat, p.lng];
+                    });
+                },
+
+                confirmarMapa() {
+                    if (!this.temporal) return;
+                    this.coordenadas = this.formatear(this.temporal);
+                    this.$refs.coordenadas.classList.remove('is-invalid');
+                    this.mapaAbierto = false;
                 },
             };
         }
