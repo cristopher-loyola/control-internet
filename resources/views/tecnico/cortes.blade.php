@@ -39,13 +39,15 @@
                 <!-- Tarjetas de Cortes: solo móvil -->
                 <div class="sm:hidden space-y-3">
                     @foreach ($usuarios as $u)
-                    <div class="fila-corte rounded-lg border border-gray-200 dark:border-gray-700 p-4"
+                    <div class="fila-corte {{ $u->pagado_mes ? 'corte-ok' : 'corte-pendiente' }} rounded-lg border border-gray-200 dark:border-gray-700 p-4"
                         data-pagado="{{ $u->pagado_mes ? '1' : '0' }}"
-                        :class="soloPorCortar && $el.dataset.pagado === '1' ? 'hidden' : ''"
-                        style="{{ $u->pagado_mes ? 'background-color: #00ff00 !important; color: #000 !important;' : '' }}">
+                        :class="soloPorCortar && $el.dataset.pagado === '1' ? 'hidden' : ''">
                         <div class="flex items-center justify-between mb-2">
                             <div>
-                                <div class="font-bold text-sm">{{ $u->numero_servicio }}</div>
+                                <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                    <span class="font-bold text-sm">{{ $u->numero_servicio }}</span>
+                                    @include('tecnico.partials.chip-corte', ['noCortar' => $u->pagado_mes])
+                                </div>
                                 <div class="text-xs opacity-70">{{ $u->nombre_cliente }}</div>
                                 <span class="inline-flex items-center px-2 py-0.5 mt-1 rounded-full text-[11px] font-semibold {{ $u->pago_al_corriente ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }}">
                                     {{ $u->pago_label }}
@@ -108,12 +110,14 @@
                         </thead>
                         <tbody class="bg-white divide-y divide-gray-200 dark:bg-gray-800 dark:divide-gray-700">
                             @foreach ($usuarios as $u)
-                            <tr class="transition-colors fila-corte" 
+                            <tr class="transition-colors fila-corte {{ $u->pagado_mes ? 'corte-ok' : 'corte-pendiente' }}"
                                 data-pagado="{{ $u->pagado_mes ? '1' : '0' }}"
-                                :class="soloPorCortar && $el.dataset.pagado === '1' ? 'hidden' : ''"
-                                style="{{ $u->pagado_mes ? 'background-color: #00ff00 !important; color: #000 !important;' : '' }}">
+                                :class="soloPorCortar && $el.dataset.pagado === '1' ? 'hidden' : ''">
                                 <td class="px-4 py-3">
-                                    <div class="font-bold">{{ $u->numero_servicio }}</div>
+                                    <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                        <span class="font-bold">{{ $u->numero_servicio }}</span>
+                                        @include('tecnico.partials.chip-corte', ['noCortar' => $u->pagado_mes])
+                                    </div>
                                     <div class="text-xs opacity-70">{{ $u->nombre_cliente }}</div>
                                     <span class="inline-flex items-center px-2 py-0.5 mt-1 rounded-full text-[11px] font-semibold {{ $u->pago_al_corriente ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }}">
                                         {{ $u->pago_label }}
@@ -333,6 +337,18 @@
         #cortes-view label.flex.items-center.gap-2 { padding: 0.5rem 0.75rem; }
         #cortes-view table td, #cortes-view table th { padding-top: 1rem; padding-bottom: 1rem; }
         #cortes-view .fila-corte a { display: inline-block; padding: 0.15rem 0; }
+
+        /* Estado de corte por fila: verde suave = no cortar este mes, barra roja = por cortar */
+        #cortes-view .corte-ok { background-color: #f0fdf4; }
+        #cortes-view tr.corte-ok > td:first-child { box-shadow: inset 4px 0 0 #22c55e; }
+        #cortes-view tr.corte-pendiente > td:first-child { box-shadow: inset 4px 0 0 #ef4444; }
+        /* Tarjetas (celular): sombra interior en vez de border-left, porque .border de Bootstrap lleva !important */
+        #cortes-view div.corte-ok { box-shadow: inset 4px 0 0 #22c55e; }
+        #cortes-view div.corte-pendiente { box-shadow: inset 4px 0 0 #ef4444; }
+        #cortes-view .chip-corte { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.125rem 0.5rem; border-radius: 9999px; font-size: 11px; font-weight: 600; line-height: 1.4; white-space: nowrap; }
+        #cortes-view .chip-corte svg { width: 0.75rem; height: 0.75rem; flex-shrink: 0; }
+        #cortes-view .chip-corte.ok { background-color: #dcfce7; color: #166534; }
+        #cortes-view .chip-corte.pendiente { background-color: #fee2e2; color: #b91c1c; }
 
         @media (max-width: 640px) {
             .max-w-7xl { padding-left: 0.75rem; padding-right: 0.75rem; }
