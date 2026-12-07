@@ -26,7 +26,7 @@
                      'abierto' => $errors->any(),
                      'editandoId' => old('editando') ? (int) old('editando') : null,
                      'hoy' => now()->toDateString(),
-                     'fecha' => old('fecha_instalacion', now()->toDateString()),
+                     'fecha' => old('fecha_instalacion', ''),
                      'errorCoords' => $errors->has('coordenadas'),
                      'urlStore' => route('tecnico.instalaciones.store'),
                      'urlBase' => url('tecnico/instalaciones'),
@@ -48,7 +48,7 @@
                         <div class="mapa-header">
                             <div>
                                 <h2 id="registro-titulo" class="mapa-titulo" x-text="editandoId ? 'Editar instalación' : 'Nueva instalación'">Nueva instalación</h2>
-                                <p class="mapa-sub">La MAC y la IP también se actualizan en Clientes.</p>
+                                <p class="mapa-sub">La MAC y la IP de la instalación más reciente se copian a Clientes.</p>
                             </div>
                             <button type="button" class="mapa-cerrar" x-on:click="cerrarRegistro()" aria-label="Cerrar">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -81,13 +81,21 @@
                                         <span x-text="cliente.nombre"></span><span class="inst-sep" x-show="cliente.domicilio">·</span><span x-text="cliente.domicilio"></span>
                                     </p>
                                     <p class="inst-ayuda inst-error" x-show="estadoCliente === 'noexiste' && !errorNumero" x-cloak>No hay ningún cliente con ese número.</p>
+                                    {{-- Ya tiene instalación: corregir la existente o, si se mudó, registrar otra --}}
+                                    <div class="inst-previa" role="status" x-show="estadoCliente === 'ok' && !editandoId && cliente.previas > 0" x-cloak>
+                                        <p class="mb-0">
+                                            <span x-text="textoPrevia()"></span>
+                                            <button type="button" class="inst-enlace" x-on:click="abrirEdicion(cliente.ultima)">Editar esa</button>
+                                        </p>
+                                        <p class="inst-previa-nota mb-0">Si se cambió de domicilio, sigue y regístrala como nueva.</p>
+                                    </div>
                                 </div>
 
                                 {{-- Fecha --}}
                                 <div class="inst-campo">
                                     <label for="fecha_instalacion" class="inst-label">Fecha de instalación</label>
                                     <input type="date" id="fecha_instalacion" name="fecha_instalacion" x-model="fecha" x-bind:max="hoy" min="2000-01-01"
-                                           class="form-control inst-fecha-campo @error('fecha_instalacion') is-invalid @enderror" required>
+                                           class="form-control inst-fecha-campo @error('fecha_instalacion') is-invalid @enderror">
                                     @error('fecha_instalacion')
                                         <div class="invalid-feedback">{{ $message }}</div>
                                     @enderror
@@ -107,7 +115,7 @@
 
                                 {{-- IP --}}
                                 <div class="inst-campo">
-                                    <label for="ip" class="inst-label">IP <span class="inst-opcional">opcional</span></label>
+                                    <label for="ip" class="inst-label">IP</label>
                                     <input type="text" id="ip" name="ip" value="{{ old('ip') }}" x-ref="ip" inputmode="decimal" autocomplete="off" spellcheck="false"
                                            class="form-control inst-mono @error('ip') is-invalid @enderror" placeholder="192.168.1.10">
                                     @error('ip')
@@ -276,16 +284,17 @@
                 @else
                     @php
                         // Datos que llenan la ventana al pulsar «Editar»
-                        $ediciones = $registradas->getCollection()->mapWithKeys(fn ($r) => [$r->id => [
-                            'id' => $r->id,
-                            'numero' => (string) ($r->usuario?->numero_servicio ?? ''),
-                            'fecha' => $r->fecha_instalacion ? \Illuminate\Support\Carbon::parse($r->fecha_instalacion)->toDateString() : '',
-                            'mac' => $r->mac ?? '',
-                            'ip' => $r->ip ?? '',
-                            'coordenadas' => $r->coordenadas ? str_replace(',', ', ', $r->coordenadas) : '',
-                            'instaladores' => $r->instaladores->pluck('id')->map(fn ($id) => (string) $id)->values()->all(),
-                            'etiqueta' => ($r->usuario?->numero_servicio ?? '—') . ' · ' . ($r->usuario?->nombre_cliente ?? 'Cliente no encontrado'),
-                        ]]);
+                        $ediciones = $registradas->getCollection()->mapWithKeys(fn ($r) => [$r->id => $r->datosEdicion()]);
+
+                        // Lo que pasa con la ficha del cliente al eliminar cada fila
+                        $notasEliminar = $registradas->getCollection()->mapWithKeys(function ($r) use ($resumenClientes) {
+                            $resumen = $resumenClientes[$r->usuario_id] ?? null;
+                            $eraLaUltima = $resumen && $resumen['total'] > 1 && $resumen['ultima'] === (int) $r->id;
+
+                            return [$r->id => $eraLaUltima
+                                ? 'Es su instalación más reciente: la ficha del cliente tomará la MAC y la IP de la anterior.'
+                                : 'La MAC y la IP del cliente no cambian.'];
+                        });
                     @endphp
 
                     {{-- Celular: tarjetas --}}
@@ -309,7 +318,7 @@
                                 </dl>
                                 <div class="inst-tarjeta-acciones">
                                     <button type="button" class="inst-enlace" x-on:click="editar(@js($ediciones[$r->id]))">Editar</button>
-                                    <button type="button" class="inst-enlace inst-enlace-peligro" x-on:click="eliminar(@js($r->id), @js($ediciones[$r->id]['etiqueta']))">Eliminar</button>
+                                    <button type="button" class="inst-enlace inst-enlace-peligro" x-on:click="eliminar(@js($r->id), @js($ediciones[$r->id]['etiqueta']), @js($notasEliminar[$r->id]))">Eliminar</button>
                                 </div>
                             </article>
                         @endforeach
@@ -361,7 +370,7 @@
                                                         title="Editar" aria-label="Editar instalación de {{ $ediciones[$r->id]['etiqueta'] }}">
                                                     <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10"/></svg>
                                                 </button>
-                                                <button type="button" class="inst-accion inst-accion-peligro" x-on:click="eliminar(@js($r->id), @js($ediciones[$r->id]['etiqueta']))"
+                                                <button type="button" class="inst-accion inst-accion-peligro" x-on:click="eliminar(@js($r->id), @js($ediciones[$r->id]['etiqueta']), @js($notasEliminar[$r->id]))"
                                                         title="Eliminar" aria-label="Eliminar instalación de {{ $ediciones[$r->id]['etiqueta'] }}">
                                                     <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                                                 </button>
@@ -409,6 +418,9 @@
         #instalaciones-view .inst-sep { margin: 0 0.375rem; color: #d1d5db; }
         #instalaciones-view .inst-error { color: #b91c1c; }
 
+        #instalaciones-view .inst-previa { margin-top: 0.5rem; padding: 0.5rem 0.75rem; border: 1px solid #fde68a; border-radius: 0.375rem; background: #fffbeb; color: #92400e; font-size: 0.8125rem; }
+        #instalaciones-view .inst-previa .inst-enlace { margin-left: 0.25rem; color: inherit; font-weight: 500; }
+        #instalaciones-view .inst-previa-nota { margin-top: 0.125rem; color: #a16207; }
         #instalaciones-view .inst-label-fila { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
         #instalaciones-view .inst-enlace { padding: 0; border: 0; background: none; font-size: 0.8125rem; color: #15803d; text-decoration: underline; text-underline-offset: 2px; }
         #instalaciones-view .inst-enlace:hover { color: #166534; }
@@ -536,11 +548,11 @@
                     window.dispatchEvent(new CustomEvent('editar-instalacion', { detail: datos }));
                 },
 
-                async eliminar(id, etiqueta) {
+                async eliminar(id, etiqueta, nota) {
                     const r = await Swal.fire({
                         icon: 'warning',
                         title: '¿Eliminar esta instalación?',
-                        text: etiqueta + '. La MAC y la IP del cliente no cambian. Esto no se puede deshacer.',
+                        text: `${etiqueta}. ${nota} Esto no se puede deshacer.`,
                         showCancelButton: true,
                         confirmButtonColor: '#d33',
                         cancelButtonColor: '#3085d6',
@@ -575,7 +587,7 @@
                 focoPrevio: null,
                 numero: String(inicial.numero ?? ''),
                 coordenadas: String(inicial.coordenadas ?? ''),
-                cliente: { nombre: '', domicilio: '', mac: null, ip: null },
+                cliente: { nombre: '', domicilio: '', mac: null, ip: null, previas: 0, ultima: null },
                 estadoCliente: '',
                 errorNumero: Boolean(inicial.errorNumero), // el servidor ya muestra su propio mensaje
                 mapaAbierto: false,
@@ -614,7 +626,7 @@
                     this.limpiarErrores();
                     this.editandoId = d.id;
                     this.numero = d.numero || '';
-                    this.fecha = d.fecha || this.hoy;
+                    this.fecha = d.fecha || '';
                     this.$refs.mac.value = d.mac || '';
                     this.$refs.ip.value = d.ip || '';
                     this.coordenadas = d.coordenadas || '';
@@ -625,20 +637,29 @@
                 },
 
                 mostrar() {
-                    this.focoPrevio = document.activeElement;
+                    if (!this.registroAbierto) this.focoPrevio = document.activeElement;
                     this.registroAbierto = true;
                     this.$nextTick(() => this.enfocarPrimerCampo());
+                },
+
+                // «Este cliente ya tiene una instalación del 05/12/2026.»
+                textoPrevia() {
+                    const { previas, ultima } = this.cliente;
+                    if (!previas || !ultima) return '';
+                    return previas === 1
+                        ? `Este cliente ya tiene una instalación ${ultima.cuando}.`
+                        : `Este cliente ya tiene ${previas} instalaciones; la más reciente ${ultima.cuando}.`;
                 },
 
                 limpiar() {
                     this.limpiarErrores();
                     this.numero = '';
-                    this.fecha = this.hoy;
+                    this.fecha = '';
                     this.$refs.mac.value = '';
                     this.$refs.ip.value = '';
                     this.coordenadas = '';
                     this.instaladoresElegidos = [];
-                    this.cliente = { nombre: '', domicilio: '', mac: null, ip: null };
+                    this.cliente = { nombre: '', domicilio: '', mac: null, ip: null, previas: 0, ultima: null };
                     this.estadoCliente = '';
                     this.errorFormato = false;
                 },
@@ -724,7 +745,7 @@
 
                 async buscarCliente() {
                     const numero = this.numero.replace(/\D/g, '');
-                    this.cliente = { nombre: '', domicilio: '', mac: null, ip: null };
+                    this.cliente = { nombre: '', domicilio: '', mac: null, ip: null, previas: 0, ultima: null };
                     if (!numero) { this.estadoCliente = ''; return; }
 
                     const id = ++this.peticion;
@@ -734,7 +755,14 @@
                         if (id !== this.peticion) return; // llegó una búsqueda más nueva
                         if (!r.ok) { this.estadoCliente = 'noexiste'; return; }
                         const d = await r.json();
-                        this.cliente = { nombre: d.nombre, domicilio: d.domicilio || '', mac: d.mac, ip: d.ip };
+                        this.cliente = {
+                            nombre: d.nombre,
+                            domicilio: d.domicilio || '',
+                            mac: d.mac,
+                            ip: d.ip,
+                            previas: d.instalaciones_previas || 0,
+                            ultima: d.ultima_instalacion || null,
+                        };
                         this.estadoCliente = 'ok';
                     } catch (e) {
                         if (id === this.peticion) this.estadoCliente = '';

@@ -65,6 +65,26 @@ class TecnicoInstalacionesTest extends TestCase
         $this->assertDatabaseHas('usuarios', ['id' => $cliente->id, 'mac' => 'AA:BB:CC:DD:EE:FF', 'ip' => '10.0.0.9']);
     }
 
+    public function test_la_fecha_de_instalacion_puede_quedar_vacia(): void
+    {
+        $tecnico = User::factory()->create(['role' => 'tecnico']);
+        $cliente = Usuario::factory()->create(['numero_servicio' => 5503, 'nombre_cliente' => 'Cliente Sin Fecha']);
+        $instalador = Instalador::create(['nombre' => 'Instalador Fecha']);
+
+        $this->actingAs($tecnico)->post(route('tecnico.instalaciones.store'), [
+            'numero_servicio' => '5503',
+            'fecha_instalacion' => '',
+            'mac' => 'AA:BB:CC:DD:EE:10',
+            'coordenadas' => '21.1, -101.6',
+            'instaladores' => [$instalador->id],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('instalaciones', ['usuario_id' => $cliente->id, 'fecha_instalacion' => null]);
+        $this->actingAs($tecnico)->get(route('tecnico.instalaciones.index'))
+            ->assertOk()
+            ->assertSee('Cliente Sin Fecha');
+    }
+
     public function test_datos_invalidos_no_guardan_nada(): void
     {
         $tecnico = User::factory()->create(['role' => 'tecnico']);
@@ -273,7 +293,7 @@ class TecnicoInstalacionesTest extends TestCase
             ->put(route('tecnico.instalaciones.update', $instalacion->id), [
                 'editando' => $instalacion->id,
                 'numero_servicio' => '5704',
-                'fecha_instalacion' => '',
+                'fecha_instalacion' => now()->addDays(3)->toDateString(),
                 'mac' => 'AA:AA:AA:AA:AA:06',
                 'coordenadas' => '21.1, -101.6',
                 'instaladores' => [$ana->id],
@@ -283,6 +303,83 @@ class TecnicoInstalacionesTest extends TestCase
             ->assertSessionHasInput('editando', $instalacion->id);
 
         $this->assertSame('2026-12-01', substr((string) $instalacion->refresh()->fecha_instalacion, 0, 10));
+    }
+
+    public function test_registrar_una_instalacion_mas_vieja_no_cambia_la_ficha(): void
+    {
+        $tecnico = User::factory()->create(['role' => 'tecnico']);
+        $cliente = Usuario::factory()->create(['numero_servicio' => 5901, 'ip' => null]);
+        $ana = Instalador::create(['nombre' => 'Ana Orden']);
+
+        $this->registrar($tecnico, ['numero_servicio' => '5901', 'fecha_instalacion' => '2026-12-05', 'mac' => 'AA:AA:AA:AA:AA:51', 'ip' => '10.0.5.1', 'instaladores' => [$ana->id]]);
+        // Se captura después una instalación de un mes antes (la casa anterior)
+        $this->registrar($tecnico, ['numero_servicio' => '5901', 'fecha_instalacion' => '2026-11-05', 'mac' => 'AA:AA:AA:AA:AA:50', 'ip' => '10.0.5.0', 'instaladores' => [$ana->id]]);
+
+        $this->assertDatabaseHas('usuarios', ['id' => $cliente->id, 'mac' => 'AA:AA:AA:AA:AA:51', 'ip' => '10.0.5.1']);
+    }
+
+    public function test_cambiar_la_fecha_de_la_vieja_la_vuelve_la_vigente(): void
+    {
+        $tecnico = User::factory()->create(['role' => 'tecnico']);
+        $cliente = Usuario::factory()->create(['numero_servicio' => 5902, 'ip' => null]);
+        $ana = Instalador::create(['nombre' => 'Ana Fecha Vieja']);
+
+        $vieja = $this->registrar($tecnico, ['numero_servicio' => '5902', 'fecha_instalacion' => '2026-11-01', 'mac' => 'AA:AA:AA:AA:AA:60', 'ip' => '10.0.6.0', 'instaladores' => [$ana->id]]);
+        $this->registrar($tecnico, ['numero_servicio' => '5902', 'fecha_instalacion' => '2026-11-20', 'mac' => 'AA:AA:AA:AA:AA:61', 'ip' => '10.0.6.1', 'instaladores' => [$ana->id]]);
+        $this->assertDatabaseHas('usuarios', ['id' => $cliente->id, 'mac' => 'AA:AA:AA:AA:AA:61']);
+
+        // Corregir la fecha de la primera: en realidad fue la más reciente
+        $this->actingAs($tecnico)->put(route('tecnico.instalaciones.update', $vieja->id), [
+            'numero_servicio' => '5902',
+            'fecha_instalacion' => '2026-11-25',
+            'mac' => 'AA:AA:AA:AA:AA:60',
+            'ip' => '10.0.6.0',
+            'coordenadas' => '21.1, -101.6',
+            'instaladores' => [$ana->id],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('usuarios', ['id' => $cliente->id, 'mac' => 'AA:AA:AA:AA:AA:60', 'ip' => '10.0.6.0']);
+    }
+
+    public function test_eliminar_la_mas_reciente_devuelve_la_mac_de_la_anterior(): void
+    {
+        $tecnico = User::factory()->create(['role' => 'tecnico']);
+        $cliente = Usuario::factory()->create(['numero_servicio' => 5903, 'ip' => null]);
+        $ana = Instalador::create(['nombre' => 'Ana Anterior']);
+
+        $this->registrar($tecnico, ['numero_servicio' => '5903', 'fecha_instalacion' => '2026-11-01', 'mac' => 'AA:AA:AA:AA:AA:70', 'ip' => '10.0.7.0', 'instaladores' => [$ana->id]]);
+        $nueva = $this->registrar($tecnico, ['numero_servicio' => '5903', 'fecha_instalacion' => '2026-12-01', 'mac' => 'AA:AA:AA:AA:AA:71', 'ip' => '10.0.7.1', 'instaladores' => [$ana->id]]);
+
+        $this->actingAs($tecnico)->get(route('tecnico.instalaciones.index'))
+            ->assertSee('Es su instalaci', false); // va dentro de @js(), que escapa los acentos
+
+        $this->actingAs($tecnico)->delete(route('tecnico.instalaciones.destroy', $nueva->id))->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('usuarios', ['id' => $cliente->id, 'mac' => 'AA:AA:AA:AA:AA:70', 'ip' => '10.0.7.0']);
+    }
+
+    public function test_cambiar_de_cliente_actualiza_las_dos_fichas(): void
+    {
+        $tecnico = User::factory()->create(['role' => 'tecnico']);
+        $equivocado = Usuario::factory()->create(['numero_servicio' => 5904, 'ip' => null]);
+        $correcto = Usuario::factory()->create(['numero_servicio' => 5905, 'ip' => null]);
+        $ana = Instalador::create(['nombre' => 'Ana Cliente']);
+
+        $this->registrar($tecnico, ['numero_servicio' => '5904', 'fecha_instalacion' => '2026-10-01', 'mac' => 'AA:AA:AA:AA:AA:80', 'ip' => '10.0.8.0', 'instaladores' => [$ana->id]]);
+        $mal = $this->registrar($tecnico, ['numero_servicio' => '5904', 'fecha_instalacion' => '2026-12-01', 'mac' => 'AA:AA:AA:AA:AA:81', 'ip' => '10.0.8.1', 'instaladores' => [$ana->id]]);
+
+        // Se registró con el número equivocado: pasa al cliente correcto
+        $this->actingAs($tecnico)->put(route('tecnico.instalaciones.update', $mal->id), [
+            'numero_servicio' => '5905',
+            'fecha_instalacion' => '2026-12-01',
+            'mac' => 'AA:AA:AA:AA:AA:81',
+            'ip' => '10.0.8.1',
+            'coordenadas' => '21.1, -101.6',
+            'instaladores' => [$ana->id],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('usuarios', ['id' => $correcto->id, 'mac' => 'AA:AA:AA:AA:AA:81', 'ip' => '10.0.8.1']);
+        $this->assertDatabaseHas('usuarios', ['id' => $equivocado->id, 'mac' => 'AA:AA:AA:AA:AA:80', 'ip' => '10.0.8.0']);
     }
 
     public function test_eliminar_quita_la_instalacion_sin_tocar_al_cliente(): void
@@ -312,6 +409,33 @@ class TecnicoInstalacionesTest extends TestCase
         $this->actingAs($admin)->postJson(route('tecnico.instalaciones.instaladores.store'), ['nombre' => 'X'])->assertForbidden();
         $this->actingAs($admin)->delete(route('tecnico.instalaciones.destroy', 1))->assertForbidden();
         $this->actingAs($admin)->put(route('tecnico.instalaciones.update', 1), [])->assertForbidden();
+    }
+
+    public function test_busqueda_de_cliente_avisa_si_ya_tiene_instalacion(): void
+    {
+        $tecnico = User::factory()->create(['role' => 'tecnico']);
+        Usuario::factory()->create(['numero_servicio' => 5801, 'nombre_cliente' => 'Cliente Previo']);
+        $ana = Instalador::create(['nombre' => 'Ana Previa']);
+
+        $this->actingAs($tecnico)
+            ->getJson(route('tecnico.instalaciones.cliente', ['numero' => 5801]))
+            ->assertOk()
+            ->assertJsonPath('instalaciones_previas', 0)
+            ->assertJsonPath('ultima_instalacion', null);
+
+        $this->registrar($tecnico, ['numero_servicio' => '5801', 'fecha_instalacion' => '2026-11-20', 'mac' => 'AA:AA:AA:AA:AA:20', 'instaladores' => [$ana->id]]);
+        $reciente = $this->registrar($tecnico, ['numero_servicio' => '5801', 'fecha_instalacion' => '2026-12-04', 'mac' => 'AA:AA:AA:AA:AA:21', 'instaladores' => [$ana->id]]);
+
+        $this->actingAs($tecnico)
+            ->getJson(route('tecnico.instalaciones.cliente', ['numero' => 5801]))
+            ->assertOk()
+            ->assertJsonPath('instalaciones_previas', 2)
+            ->assertJsonPath('ultima_instalacion.id', $reciente->id)
+            ->assertJsonPath('ultima_instalacion.cuando', 'del 04/12/2026')
+            ->assertJsonPath('ultima_instalacion.fecha', '2026-12-04')
+            ->assertJsonPath('ultima_instalacion.mac', 'AA:AA:AA:AA:AA:21')
+            ->assertJsonPath('ultima_instalacion.instaladores', [(string) $ana->id])
+            ->assertJsonPath('ultima_instalacion.etiqueta', '5801 · Cliente Previo');
     }
 
     public function test_busqueda_de_cliente_por_numero(): void

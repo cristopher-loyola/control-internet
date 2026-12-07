@@ -75,8 +75,7 @@ class TecnicoController extends Controller
                     }
                 });
             })
-            ->orderByDesc('fecha_instalacion')
-            ->orderByDesc('id')
+            ->masRecientePrimero()
             ->paginate(15)
             ->withQueryString()
             ->fragment('registradas');
@@ -90,7 +89,14 @@ class TecnicoController extends Controller
 
         $totalRegistradas = $buscar === '' ? $registradas->total() : Instalacion::count();
 
-        return view('tecnico.instalaciones', compact('instaladores', 'registradas', 'buscar', 'totalRegistradas'));
+        // Por cliente de esta página: cuál es su instalación más reciente y cuántas tiene.
+        $resumenClientes = Instalacion::whereIn('usuario_id', $registradas->pluck('usuario_id')->unique()->values())
+            ->masRecientePrimero()
+            ->get(['id', 'usuario_id'])
+            ->groupBy('usuario_id')
+            ->map(fn ($grupo) => ['ultima' => (int) $grupo->first()->id, 'total' => $grupo->count()]);
+
+        return view('tecnico.instalaciones', compact('instaladores', 'registradas', 'buscar', 'totalRegistradas', 'resumenClientes'));
     }
 
     /**
@@ -136,23 +142,39 @@ class TecnicoController extends Controller
             return response()->json(['ok' => false], 404);
         }
 
+        // Instalaciones que ya tiene: la ventana avisa y ofrece editar la más reciente en vez de duplicarla.
+        $previas = Instalacion::with(['usuario:id,numero_servicio,nombre_cliente', 'instaladores:id'])
+            ->where('usuario_id', $cliente->id)
+            ->masRecientePrimero()
+            ->get();
+        $ultima = $previas->first();
+
         return response()->json([
             'ok' => true,
             'nombre' => $cliente->nombre_cliente,
             'domicilio' => $this->valorRed($cliente->domicilio) ?? $this->valorRed($cliente->comunidad),
             'mac' => $this->valorRed($cliente->mac),
             'ip' => $this->valorRed($cliente->ip),
+            'instalaciones_previas' => $previas->count(),
+            'ultima_instalacion' => $ultima ? $ultima->datosEdicion() + [
+                'cuando' => $ultima->fechaInstalacionTexto()
+                    ? 'del ' . $ultima->fechaInstalacionTexto()
+                    : 'registrada el ' . $ultima->created_at?->format('d/m/Y'),
+            ] : null,
         ]);
     }
 
     /**
-     * Registra la instalación y copia la MAC (y la IP, si se escribió) a la ficha del cliente.
+     * Registra la instalación. Si es la más reciente del cliente, su MAC (y su IP, si se escribió)
+     * pasan a la ficha del cliente.
      */
     public function instalacionesStore(Request $request)
     {
         [$datos, $cliente, $instaladores, $coordenadas] = $this->validarInstalacion($request);
 
         DB::transaction(function () use ($cliente, $instaladores, $datos, $coordenadas, $request) {
+            $antes = $this->fotoUltimaInstalacion($cliente->id);
+
             $instalacion = Instalacion::create([
                 'usuario_id' => $cliente->id,
                 'fecha_instalacion' => $datos['fecha_instalacion'],
@@ -165,8 +187,7 @@ class TecnicoController extends Controller
             ]);
             $instalacion->instaladores()->attach($instaladores->pluck('id'));
 
-            // Si no se escribió IP, el cliente conserva la que ya tenía.
-            $this->actualizarRedCliente($cliente, $datos['ip'] ?? $cliente->ip, $datos['mac']);
+            $this->sincronizarRedConUltimaInstalacion($cliente->id, $antes);
         });
 
         return redirect()->route('tecnico.instalaciones.index')
@@ -174,7 +195,8 @@ class TecnicoController extends Controller
     }
 
     /**
-     * Corrige una instalación. Si cambian la MAC, la IP o el cliente, también se actualiza la ficha del cliente.
+     * Corrige una instalación. La ficha del cliente (y la del anterior, si se cambió de cliente)
+     * queda con la MAC y la IP de su instalación más reciente.
      */
     public function instalacionesUpdate(Request $request, int $id)
     {
@@ -182,6 +204,9 @@ class TecnicoController extends Controller
         [$datos, $cliente, $instaladores, $coordenadas] = $this->validarInstalacion($request);
 
         DB::transaction(function () use ($instalacion, $cliente, $instaladores, $datos, $coordenadas) {
+            $antes = collect(array_unique([(int) $instalacion->usuario_id, (int) $cliente->id]))
+                ->mapWithKeys(fn ($usuarioId) => [$usuarioId => $this->fotoUltimaInstalacion($usuarioId)]);
+
             // Quien ya no está en la lista no aparece entre las casillas; su nombre se conserva.
             $yaNoEnLista = collect(explode(',', (string) $instalacion->instalador))
                 ->map(fn ($nombre) => trim($nombre))
@@ -193,10 +218,6 @@ class TecnicoController extends Controller
                 ->sort(fn ($a, $b) => strnatcasecmp($a, $b))
                 ->values();
 
-            $cambioRed = (int) $instalacion->usuario_id !== (int) $cliente->id
-                || $instalacion->mac !== $datos['mac']
-                || $instalacion->ip !== $datos['ip'];
-
             $instalacion->update([
                 'usuario_id' => $cliente->id,
                 'fecha_instalacion' => $datos['fecha_instalacion'],
@@ -207,11 +228,8 @@ class TecnicoController extends Controller
             ]);
             $instalacion->instaladores()->sync($instaladores->pluck('id'));
 
-            // Solo si se corrigió la red o el cliente, y la ficha aún no tiene esos datos
-            // (cambiar solo la fecha no debe pisar una MAC que se haya puesto después en Clientes).
-            $ipNueva = $datos['ip'] ?? $cliente->ip;
-            if ($cambioRed && ($cliente->mac !== $datos['mac'] || $cliente->ip !== $ipNueva)) {
-                $this->actualizarRedCliente($cliente, $ipNueva, $datos['mac']);
+            foreach ($antes as $usuarioId => $foto) {
+                $this->sincronizarRedConUltimaInstalacion($usuarioId, $foto);
             }
         });
 
@@ -219,7 +237,8 @@ class TecnicoController extends Controller
     }
 
     /**
-     * Elimina el registro de la instalación. La MAC y la IP del cliente no cambian.
+     * Elimina el registro de la instalación. Si era la más reciente y el cliente tiene otra,
+     * su ficha toma la MAC y la IP de esa otra; si era la única, la ficha no cambia.
      */
     public function instalacionesDestroy(int $id)
     {
@@ -227,11 +246,50 @@ class TecnicoController extends Controller
         $detalle = $instalacion->usuario ? $this->etiquetaCliente($instalacion->usuario) : 'Cliente no encontrado';
 
         DB::transaction(function () use ($instalacion) {
+            $usuarioId = (int) $instalacion->usuario_id;
+            $antes = $this->fotoUltimaInstalacion($usuarioId);
+
             $instalacion->instaladores()->detach();
             $instalacion->delete();
+
+            $this->sincronizarRedConUltimaInstalacion($usuarioId, $antes);
         });
 
         return back()->with('aviso_instalacion', ['titulo' => 'Instalación eliminada', 'detalle' => $detalle]);
+    }
+
+    /**
+     * id, MAC e IP de la instalación más reciente del cliente (null si no tiene).
+     */
+    private function fotoUltimaInstalacion(int $usuarioId): ?array
+    {
+        $ultima = Instalacion::where('usuario_id', $usuarioId)->masRecientePrimero()->first(['id', 'mac', 'ip']);
+
+        return $ultima ? ['id' => (int) $ultima->id, 'mac' => $ultima->mac, 'ip' => $ultima->ip] : null;
+    }
+
+    /**
+     * La ficha del cliente muestra la MAC y la IP de su instalación más reciente.
+     * Solo se toca si la más reciente cambió (es otra instalación, o la misma con otra MAC/IP);
+     * si no, se respeta lo que se haya puesto después desde Clientes.
+     * Sin IP en la instalación, el cliente conserva la que tenía.
+     */
+    private function sincronizarRedConUltimaInstalacion(int $usuarioId, ?array $antes): void
+    {
+        $ahora = $this->fotoUltimaInstalacion($usuarioId);
+        if (! $ahora || $ahora === $antes) {
+            return;
+        }
+
+        $cliente = Usuario::find($usuarioId);
+        if (! $cliente) {
+            return;
+        }
+
+        $ip = $ahora['ip'] ?? $cliente->ip;
+        if ($cliente->mac !== $ahora['mac'] || $cliente->ip !== $ip) {
+            $this->actualizarRedCliente($cliente, $ip, $ahora['mac']);
+        }
     }
 
     /**
@@ -255,7 +313,7 @@ class TecnicoController extends Controller
 
         $datos = Validator::make($normalizados, [
             'numero_servicio' => ['required', 'integer', 'exists:usuarios,numero_servicio'],
-            'fecha_instalacion' => ['required', 'date_format:Y-m-d', 'after_or_equal:2000-01-01', 'before_or_equal:today'],
+            'fecha_instalacion' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:2000-01-01', 'before_or_equal:today'],
             'mac' => ['required', 'regex:/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/'],
             'ip' => ['nullable', 'ip'],
             'coordenadas' => ['required', 'string', function ($atributo, $valor, $fallar) {
@@ -269,7 +327,6 @@ class TecnicoController extends Controller
             'numero_servicio.required' => 'Escribe el número de servicio del cliente.',
             'numero_servicio.integer' => 'El número de servicio solo lleva dígitos.',
             'numero_servicio.exists' => 'No hay ningún cliente con ese número.',
-            'fecha_instalacion.required' => 'Elige el día de la instalación.',
             'fecha_instalacion.date_format' => 'La fecha no es válida.',
             'fecha_instalacion.after_or_equal' => 'La fecha no es válida.',
             'fecha_instalacion.before_or_equal' => 'La fecha no puede ser después de hoy.',
