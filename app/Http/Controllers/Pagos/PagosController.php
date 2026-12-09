@@ -1035,6 +1035,16 @@ thead th{ background:#2e7d32; color:#fff; }
         // Ordenar
         $numerosFinales = $numerosFinales->sortBy('numero')->values();
 
+        // "Copiar lista": todos los números libres del rango en una sola respuesta, sin paginar.
+        // Los apartados no se incluyen porque ya están reservados para alguien.
+        if (request()->boolean('todos')) {
+            return response()->json([
+                'numeros' => $numerosFinales->reject(fn ($item) => $item['esta_apartado'])->pluck('numero')->values(),
+                'rango_inicio' => $rangoInicio,
+                'rango_fin' => $rangoFin,
+            ]);
+        }
+
         // Paginar resultados (20 por página para el modal)
         $page = request('page', 1);
         $perPage = 20;

@@ -428,212 +428,8 @@
         </form>
         </x-modal>
 
-        <x-modal name="pagos-clientes-numeros-disponibles" maxWidth="lg" focusable>
-            <div class="p-4">
-                <div class="flex items-center justify-between mb-4">
-                    <div class="flex-1">
-                        <h3 class="text-lg font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-                            <svg class="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                            </svg>
-                            Números Disponibles
-                        </h3>
-                        <div class="mt-1 flex items-center gap-3 text-xs">
-                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
-                                <span x-text="totalDisponibles"></span>&nbsp;disponibles
-                            </span>
-                            <span class="text-gray-600 dark:text-gray-400">
-                                1000 - <span x-text="ultimoNumero"></span>
-                            </span>
-                        </div>
-                    </div>
-                    <div class="flex gap-2">
-                        <a :href="`{{ route('pagos.clientes.numeros-disponibles.export') }}?rango_inicio=${rangoInicio || 1000}&rango_fin=${rangoFin || ultimoNumero}`" class="btn btn-success btn-sm flex items-center gap-1" title="Exportar a Excel">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
-                            </svg>
-                            Exportar
-                        </a>
-                        <button type="button" class="btn btn-primary btn-sm" x-on:click="$dispatch('close')">Cerrar</button>
-                    </div>
-                </div>
-
-                <div class="bg-gray-50 dark:bg-gray-700/50 rounded p-2 mb-3">
-                    <div class="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400 mb-2">
-                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                        </svg>
-                        Click para copiar
-                    </div>
-                    <!-- Búsqueda específica y Rango -->
-                    <div class="flex flex-col gap-2">
-                        <div class="flex items-center gap-2">
-                            <div class="flex-1 relative">
-                                <label class="block text-[10px] text-gray-500 uppercase font-bold mb-0.5">Buscar número</label>
-                                <input 
-                                    type="number" 
-                                    x-model="busquedaNumero"
-                                    x-on:input="filtrarNumeros()"
-                                    placeholder="Número específico..."
-                                    class="w-full px-2 py-1 text-xs border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
-                                    min="1000"
-                                />
-                            </div>
-                            <div class="w-24">
-                                <label class="block text-[10px] text-gray-500 uppercase font-bold mb-0.5">Inicio</label>
-                                <input 
-                                    type="number" 
-                                    x-model="rangoInicio"
-                                    x-on:input.debounce.500ms="filtrarNumeros()"
-                                    class="w-full px-2 py-1 text-xs border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
-                                    min="1000"
-                                />
-                            </div>
-                            <div class="w-24">
-                                <label class="block text-[10px] text-gray-500 uppercase font-bold mb-0.5">Fin</label>
-                                <input 
-                                    type="number" 
-                                    x-model="rangoFin"
-                                    x-on:input.debounce.500ms="filtrarNumeros()"
-                                    :placeholder="ultimoNumero"
-                                    class="w-full px-2 py-1 text-xs border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
-                                />
-                            </div>
-                        </div>
-                        <div x-show="busquedaNumero || rangoInicio != 1000 || (rangoFin && rangoFin != ultimoNumero)" class="flex justify-end">
-                            <button 
-                                type="button"
-                                x-on:click="busquedaNumero = ''; rangoInicio = 1000; rangoFin = ultimoNumero; filtrarNumeros()"
-                                class="px-2 py-1 text-xs bg-gray-200 hover:bg-gray-300 text-gray-700 rounded transition-colors"
-                            >
-                                Limpiar filtros
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="bg-white dark:bg-gray-800 rounded border border-gray-200 dark:border-gray-700 overflow-hidden">
-                    <div class="max-h-64 overflow-y-auto">
-                        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                            <thead class="bg-gray-50 dark:bg-gray-700/40 sticky top-0 z-10">
-                                <tr>
-                                    <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-                                        Número
-                                    </th>
-                                    <th class="px-3 py-2 text-center text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-                                        Acción
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-                                <template x-for="(item, index) in numerosFiltrados" :key="item.numero">
-                                    <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors" :class="index % 2 === 0 ? 'bg-white dark:bg-gray-800' : 'bg-gray-50/50 dark:bg-gray-700/20'">
-                                        <td class="px-3 py-2 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-gray-100">
-                                            <span class="inline-flex items-center gap-1">
-                                                <svg x-show="!item.esta_apartado" class="w-3 h-3 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                                                </svg>
-                                                <svg x-show="item.esta_apartado" class="w-3 h-3 text-yellow-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
-                                                </svg>
-                                                <span x-text="item.numero" :class="item.esta_apartado ? 'text-yellow-600 dark:text-yellow-400' : ''"></span>
-                                                <span x-show="item.esta_apartado" class="ml-2 text-[10px] bg-yellow-100 text-yellow-800 px-1 rounded font-bold uppercase">Apartado</span>
-                                            </span>
-                                        </td>
-                                        <td class="px-3 py-2 whitespace-nowrap text-sm text-center">
-                                            <div class="flex items-center justify-center gap-2">
-                                                <button 
-                                                    type="button" 
-                                                    class="inline-flex items-center gap-1 px-2 py-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium rounded transition-colors"
-                                                    x-on:click="copiarNumero(item.numero)"
-                                                    title="Copiar número"
-                                                >
-                                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path>
-                                                    </svg>
-                                                </button>
-
-                                                <button 
-                                                    x-show="!item.esta_apartado"
-                                                    type="button" 
-                                                    class="inline-flex items-center gap-1 px-2 py-1 bg-yellow-500 hover:bg-yellow-600 text-white text-xs font-medium rounded transition-colors"
-                                                    x-on:click="apartarNumero(item.numero)"
-                                                    title="Apartar número"
-                                                >
-                                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
-                                                    </svg>
-                                                </button>
-
-                                                <button 
-                                                    x-show="item.esta_apartado"
-                                                    type="button" 
-                                                    class="inline-flex items-center gap-1 px-2 py-1 bg-red-600 hover:bg-red-700 text-white text-xs font-medium rounded transition-colors"
-                                                    x-on:click="liberarNumero(item.numero)"
-                                                    title="Liberar número"
-                                                >
-                                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z"></path>
-                                                    </svg>
-                                                </button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                </template>
-                                
-                                <tr x-show="numerosFiltrados.length === 0">
-                                    <td colspan="2" class="px-3 py-8 text-center">
-                                        <div class="flex flex-col items-center gap-2">
-                                            <svg class="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                                            </svg>
-                                            <div class="text-gray-500 dark:text-gray-400 text-sm">
-                                                <p class="font-medium" x-show="busquedaNumero">No se encontró el número <span x-text="busquedaNumero"></span></p>
-                                                <p class="font-medium" x-show="!busquedaNumero">No hay números disponibles</p>
-                                            </div>
-                                        </div>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <!-- Paginación -->
-                <div x-show="last_page > 1" class="mt-3 flex items-center justify-between">
-                    <div class="text-xs text-gray-600 dark:text-gray-400">
-                        Página <span x-text="current_page"></span> de <span x-text="last_page"></span>
-                    </div>
-                    <div class="flex gap-1">
-                        <button 
-                            type="button"
-                            class="px-2 py-1 text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                            x-on:click="cargarPagina(current_page - 1)"
-                            :disabled="current_page === 1"
-                        >
-                            Anterior
-                        </button>
-                        <template x-for="page in Array.from({length: Math.min(5, last_page)}, (_, i) => i + 1)" :key="page">
-                            <button 
-                                type="button"
-                                class="px-2 py-1 text-xs rounded transition-colors"
-                                :class="page === current_page ? 'bg-blue-600 text-white' : 'bg-gray-100 hover:bg-gray-200 text-gray-700'"
-                                x-on:click="cargarPagina(page)"
-                                x-text="page"
-                            ></button>
-                        </template>
-                        <button 
-                            type="button"
-                            class="px-2 py-1 text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                            x-on:click="cargarPagina(current_page + 1)"
-                            :disabled="current_page === last_page"
-                        >
-                            Siguiente
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </x-modal>
+        {{-- Ventana "Números disponibles": ver components/numeros-disponibles-modal.blade.php --}}
+        <x-numeros-disponibles-modal name="pagos-clientes-numeros-disponibles" :export-url="route('pagos.clientes.numeros-disponibles.export')" />
 
         <!-- Modal: Cargo extra -->
         <div x-show="ceModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
@@ -736,6 +532,10 @@
                 },
                 numerosDisponibles: [],
                 numerosFiltrados: [],
+                numeroCopiado: null,     // número que se acaba de copiar (muestra "Copiado")
+                cargandoNumeros: false,  // atenúa el tablero mientras llega la página
+                copiandoLista: false,    // "Copiar lista" esperando la respuesta
+                listaCopiada: 0,         // cuántos números se copiaron (muestra "N copiados")
                 totalDisponibles: 0,
                 ultimoNumero: 0,
                 current_page: 1,
@@ -812,6 +612,7 @@
                     if (this.rangoInicio) url.searchParams.set('rango_inicio', this.rangoInicio);
                     if (this.rangoFin) url.searchParams.set('rango_fin', this.rangoFin);
 
+                    this.cargandoNumeros = true;
                     fetch(url)
                         .then(response => response.json())
                         .then(data => {
@@ -827,20 +628,103 @@
                         })
                         .catch(error => {
                             console.error('Error al cargar números disponibles:', error);
-                        });
+                        })
+                        .finally(() => { this.cargandoNumeros = false; });
                 },
                 copiarNumero(numero) {
-                    navigator.clipboard.writeText(numero).then(() => {
-                        Swal.fire({
-                            icon: 'success',
-                            title: '¡Copiado!',
-                            text: 'Número ' + numero + ' copiado al portapapeles',
-                            timer: 2000,
-                            showConfirmButton: false
-                        });
-                    }).catch(err => {
-                        console.error('Error al copiar:', err);
-                    });
+                    const texto = String(numero);
+                    // El botón cambia a "Copiado" un momento, sin abrir otra ventana encima
+                    const marcarCopiado = () => {
+                        this.numeroCopiado = numero;
+                        clearTimeout(this._temporizadorCopiado);
+                        this._temporizadorCopiado = setTimeout(() => {
+                            if (this.numeroCopiado === numero) this.numeroCopiado = null;
+                        }, 1600);
+                    };
+                    const avisarError = () => Swal.fire('No se pudo copiar', 'Escribe el número ' + texto + ' a mano.', 'warning');
+                    // navigator.clipboard solo existe en https o localhost; en http (ej. 192.168.x.x) se usa el método clásico
+                    if (navigator.clipboard && window.isSecureContext) {
+                        navigator.clipboard.writeText(texto)
+                            .then(marcarCopiado)
+                            .catch(() => (this.copiarConRespaldo(texto) ? marcarCopiado() : avisarError()));
+                    } else if (this.copiarConRespaldo(texto)) {
+                        marcarCopiado();
+                    } else {
+                        avisarError();
+                    }
+                },
+                copiarConRespaldo(texto) {
+                    const area = document.createElement('textarea');
+                    area.value = texto;
+                    area.setAttribute('readonly', '');
+                    area.style.position = 'fixed';
+                    area.style.opacity = '0';
+                    document.body.appendChild(area);
+                    area.select();
+                    let copiado = false;
+                    try { copiado = document.execCommand('copy'); } catch (e) { copiado = false; }
+                    document.body.removeChild(area);
+                    return copiado;
+                },
+                // Copia como texto todos los números libres del rango (sin los apartados) para enviarlos
+                copiarLista() {
+                    if (this.copiandoLista) return;
+                    const url = new URL('{{ route("pagos.clientes.numeros-disponibles") }}', window.location.origin);
+                    url.searchParams.set('todos', 1);
+                    url.searchParams.set('rango_inicio', this.rangoInicio || 1000);
+                    url.searchParams.set('rango_fin', this.rangoFin || this.ultimoNumero);
+                    if (this.busquedaNumero) url.searchParams.set('busqueda', this.busquedaNumero);
+
+                    this.copiandoLista = true;
+                    fetch(url)
+                        .then(response => response.json())
+                        .then(data => {
+                            const numeros = data.numeros || [];
+                            if (!numeros.length) {
+                                Swal.fire('Nada que copiar', 'Con estos filtros no hay números libres: todos están ocupados o apartados.', 'info');
+                                return;
+                            }
+                            const filtro = this.busquedaNumero ? ` que contienen ${this.busquedaNumero}` : '';
+                            const texto = `Números disponibles${filtro} del ${data.rango_inicio} al ${data.rango_fin} (${numeros.length}):\n${numeros.join(', ')}`;
+
+                            const marcarCopiada = () => {
+                                this.listaCopiada = numeros.length;
+                                clearTimeout(this._temporizadorLista);
+                                this._temporizadorLista = setTimeout(() => { this.listaCopiada = 0; }, 2500);
+                            };
+                            // Si el navegador no deja copiar, se muestra la lista seleccionada para copiarla con Ctrl+C
+                            const mostrarParaCopiar = () => Swal.fire({
+                                title: 'Copia la lista',
+                                text: 'El texto ya está seleccionado: cópialo con Ctrl+C.',
+                                input: 'textarea',
+                                inputValue: texto,
+                                inputAttributes: { readonly: 'readonly', rows: 8 },
+                                confirmButtonText: 'Cerrar',
+                                didOpen: () => Swal.getInput().select(),
+                            });
+                            if (navigator.clipboard && window.isSecureContext) {
+                                navigator.clipboard.writeText(texto)
+                                    .then(marcarCopiada)
+                                    .catch(() => (this.copiarConRespaldo(texto) ? marcarCopiada() : mostrarParaCopiar()));
+                            } else if (this.copiarConRespaldo(texto)) {
+                                marcarCopiada();
+                            } else {
+                                mostrarParaCopiar();
+                            }
+                        })
+                        .catch(error => {
+                            console.error('Error al copiar la lista de números:', error);
+                            Swal.fire('No se pudo cargar la lista', 'Revisa la conexión e inténtalo de nuevo.', 'error');
+                        })
+                        .finally(() => { this.copiandoLista = false; });
+                },
+                // Hasta 5 números de página alrededor de la página actual
+                paginasVisibles() {
+                    const total = Number(this.last_page) || 1;
+                    const actual = Number(this.current_page) || 1;
+                    const inicio = Math.max(1, Math.min(actual - 2, total - 4));
+                    const fin = Math.min(total, inicio + 4);
+                    return Array.from({ length: fin - inicio + 1 }, (_, i) => inicio + i);
                 },
                 apartarNumero(numero) {
                     Swal.fire({
@@ -913,6 +797,7 @@
                     if (this.rangoInicio) url.searchParams.set('rango_inicio', this.rangoInicio);
                     if (this.rangoFin) url.searchParams.set('rango_fin', this.rangoFin);
                     
+                    this.cargandoNumeros = true;
                     fetch(url)
                         .then(response => response.json())
                         .then(data => {
@@ -926,7 +811,8 @@
                         })
                         .catch(error => {
                             console.error('Error al cargar números disponibles:', error);
-                        });
+                        })
+                        .finally(() => { this.cargandoNumeros = false; });
                 },
                 filtrarNumeros() {
                     const url = new URL('{{ route("pagos.clientes.numeros-disponibles") }}', window.location.origin);
@@ -935,6 +821,7 @@
                     if (this.rangoFin) url.searchParams.set('rango_fin', this.rangoFin);
                     url.searchParams.set('page', 1);
                     
+                    this.cargandoNumeros = true;
                     fetch(url)
                         .then(response => response.json())
                         .then(data => {
@@ -948,7 +835,8 @@
                         })
                         .catch(error => {
                             console.error('Error al filtrar números:', error);
-                        });
+                        })
+                        .finally(() => { this.cargandoNumeros = false; });
                 }
             }
         }
