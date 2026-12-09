@@ -49,7 +49,7 @@
                         </div>
                         <div>
                             <dt class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Número Telefónico</dt>
-                            <dd class="text-sm">{{ $cliente->telefono ?? '—' }}</dd>
+                            <dd class="text-sm">{{ $cliente->telefono_formateado ?? '—' }}</dd>
                         </div>
                         <div>
                             <dt class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Zona</dt>
@@ -153,7 +153,7 @@
                 {{-- Teléfono: solo lectura, igual que número y nombre (no se envía al guardar) --}}
                 <div class="sm:col-span-2">
                     <x-input-label value="Número Telefónico" />
-                    <p class="mt-1 text-sm font-semibold text-gray-900 dark:text-gray-100">{{ $cliente->telefono ?: '—' }}</p>
+                    <p class="mt-1 text-sm font-semibold text-gray-900 dark:text-gray-100">{{ $cliente->telefono_formateado ?? '—' }}</p>
                 </div>
 
                 {{-- Campos que el técnico sí puede editar --}}

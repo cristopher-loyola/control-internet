@@ -218,7 +218,7 @@
                                             </span>
                                         </td>
                                         <td class="h-10 px-4 py-2 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300 align-middle">{{ $c->domicilio ?? '—' }}</td>
-                                        <td class="h-10 px-4 py-2 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300 align-middle">{{ $c->telefono ?? '—' }}</td>
+                                        <td class="h-10 px-4 py-2 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300 align-middle">{{ $c->telefono_formateado ?? '—' }}</td>
                                         <td hidden class="h-10 px-4 py-2 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300 align-middle">
                                             @if(!is_null($c->tecnologia))
                                                 {{ strtoupper($c->tecnologia) }}

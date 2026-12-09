@@ -424,7 +424,8 @@ class TecnicoController extends Controller
                 $query->where(function ($sub) use ($q) {
                     $sub->where('nombre_cliente', 'like', "%{$q}%")
                         ->orWhere('numero_servicio', 'like', "%{$q}%")
-                        ->orWhere('telefono', 'like', "%{$q}%")
+                        // Compara solo dígitos: encuentra "468 105 7565" aunque se guardó "4681057565"
+                        ->orBuscarTelefono($q)
                         ->orWhere('domicilio', 'like', "%{$q}%");
                 });
             })

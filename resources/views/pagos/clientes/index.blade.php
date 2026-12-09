@@ -105,7 +105,7 @@
                                             </span>
                                         </td>
                                         <td class="h-10 px-4 py-2 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">{{ $c->domicilio ?? '—' }}</td>
-                                        <td class="h-10 px-4 py-2 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">{{ $c->telefono ?? '—' }}</td>
+                                        <td class="h-10 px-4 py-2 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">{{ $c->telefono_formateado ?? '—' }}</td>
                                         <td class="h-10 px-4 py-2 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">{{ $c->tecnologia ? strtoupper($c->tecnologia) : '—' }}</td>
                                         <td class="h-10 px-4 py-2 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">{{ $c->megas ?? '—' }}</td>
                                         <td class="h-10 px-4 py-2 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">{{ $c->tarifa ? '$' . number_format((float) $c->tarifa, 2) : '—' }}</td>

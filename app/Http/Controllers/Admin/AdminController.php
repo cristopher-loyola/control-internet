@@ -837,11 +837,15 @@ class AdminController extends Controller
             $query->where(function ($sub) use ($q) {
                 if (ctype_digit($q)) {
                     $sub->where('numero_servicio', $q)
-                        ->orWhere('telefono', 'like', "%{$q}%");
+                        ->orBuscarTelefono($q);
+                } elseif (Usuario::pareceTelefono($q)) {
+                    // Teléfono escrito con espacios, guiones o paréntesis: solo por teléfono
+                    // (la búsqueda por "cómo suena" el nombre devolvía a todos los clientes)
+                    $sub->buscarTelefono($q);
                 } else {
                     $sub->where('nombre_cliente', 'like', "%{$q}%")
                         ->orWhereRaw("SOUNDEX(nombre_cliente) LIKE CONCAT(SOUNDEX(?), '%')", [$q])
-                        ->orWhere('telefono', 'like', "%{$q}%");
+                        ->orBuscarTelefono($q);
                     $upper = strtoupper($q);
                     if (in_array($upper, ['INA', 'FOI', 'FOD'], true)) {
                         $sub->orWhere(function ($r) use ($upper) {

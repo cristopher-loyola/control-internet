@@ -145,7 +145,7 @@
                                     <span class="text-xs font-medium text-gray-500">#{{ $c->numero_servicio }}</span>
                                 </div>
                                 <div class="grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-gray-600 dark:text-gray-300 mb-3">
-                                    <div><span class="text-gray-400">Tel:</span> {{ $c->telefono ?? '—' }}</div>
+                                    <div><span class="text-gray-400">Tel:</span> {{ $c->telefono_formateado ?? '—' }}</div>
                                     <div><span class="text-gray-400">Paquete:</span> {{ $c->tarifa ? '$' . number_format((float) $c->tarifa, 2) : '—' }}</div>
                                     <div class="col-span-2"><span class="text-gray-400">IP:</span> <span class="font-mono">@include('tecnico.partials.ip-enlace', ['ip' => $c->ip])</span></div>
                                     <div class="col-span-2"><span class="text-gray-400">MAC:</span> <span class="font-mono">{{ $c->mac ?: '—' }}</span></div>
@@ -153,7 +153,7 @@
                                 </div>
                                 <div class="flex items-center justify-end">
                                     <button type="button" class="btn btn-success btn-sm"
-                                        x-on:click.stop="abrirEditar(@js(['id' => $c->id, 'numero_servicio' => $c->numero_servicio, 'nombre_cliente' => $c->nombre_cliente, 'telefono' => $c->telefono, 'ip' => $c->ip, 'mac' => $c->mac]))">Editar</button>
+                                        x-on:click.stop="abrirEditar(@js(['id' => $c->id, 'numero_servicio' => $c->numero_servicio, 'nombre_cliente' => $c->nombre_cliente, 'telefono' => $c->telefono_formateado, 'ip' => $c->ip, 'mac' => $c->mac]))">Editar</button>
                                 </div>
                             </div>
                         @empty
@@ -194,7 +194,7 @@
                                             </div>
                                         </td>
                                         <td class="h-10 px-4 py-2 whitespace-nowrap text-sm">{{ $c->domicilio ?? '—' }}</td>
-                                        <td class="h-10 px-4 py-2 whitespace-nowrap text-sm">{{ $c->telefono ?? '—' }}</td>
+                                        <td class="h-10 px-4 py-2 whitespace-nowrap text-sm">{{ $c->telefono_formateado ?? '—' }}</td>
                                         <td class="h-10 px-4 py-2 whitespace-nowrap text-sm font-mono">
                                             <div>{{ $c->mac ?: '—' }}</div>
                                             <div class="text-xs text-gray-500 mt-0.5">@include('tecnico.partials.ip-enlace', ['ip' => $c->ip, 'vacio' => 'Sin IP'])</div>
@@ -202,7 +202,7 @@
                                         <td class="h-10 px-4 py-2 whitespace-nowrap text-sm">{{ $c->tarifa ? '$' . number_format((float) $c->tarifa, 2) : '—' }}</td>
                                         <td class="h-10 px-4 py-2 whitespace-nowrap text-sm text-center">
                                             <button type="button" class="btn btn-success btn-sm"
-                                                x-on:click.stop="abrirEditar(@js(['id' => $c->id, 'numero_servicio' => $c->numero_servicio, 'nombre_cliente' => $c->nombre_cliente, 'telefono' => $c->telefono, 'ip' => $c->ip, 'mac' => $c->mac]))">Editar</button>
+                                                x-on:click.stop="abrirEditar(@js(['id' => $c->id, 'numero_servicio' => $c->numero_servicio, 'nombre_cliente' => $c->nombre_cliente, 'telefono' => $c->telefono_formateado, 'ip' => $c->ip, 'mac' => $c->mac]))">Editar</button>
                                         </td>
                                     </tr>
                                 @empty

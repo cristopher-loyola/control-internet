@@ -68,6 +68,87 @@ class Usuario extends Model
     }
 
     /**
+     * Teléfono con formato homologado, solo para mostrar (lo guardado no cambia).
+     * Uso en vistas: {{ $cliente->telefono_formateado ?? '—' }}
+     */
+    public function getTelefonoFormateadoAttribute(): ?string
+    {
+        return self::formatearTelefono($this->telefono);
+    }
+
+    /**
+     * Da el mismo formato a cualquier teléfono, sin importar cómo se capturó:
+     *   10 dígitos              "4681057565"         -> "468 105 7565"
+     *   +52 y 10 dígitos        "524681057565"       -> "+52 468 105 7565"
+     *   +52 1 y 10 dígitos      "+52 1 468 100 3373" -> "+52 1 468 100 3373"
+     *   +1 (EE. UU.) y 10       "+1 (336) 782-8047"  -> "+1 336 782 8047"
+     * Si no encaja (números incompletos, dos números juntos, etc.) se muestra
+     * tal como se capturó. Vacío, "-" o "—" devuelven null.
+     */
+    public static function formatearTelefono(?string $telefono): ?string
+    {
+        $texto = trim((string) $telefono);
+        if ($texto === '' || in_array($texto, ['-', '—'], true)) {
+            return null;
+        }
+
+        $digitos = preg_replace('/\D/', '', $texto);
+        $local = fn (string $d) => substr($d, 0, 3) . ' ' . substr($d, 3, 3) . ' ' . substr($d, 6, 4);
+
+        return match (true) {
+            strlen($digitos) === 10 => $local($digitos),
+            strlen($digitos) === 12 && str_starts_with($digitos, '52') => '+52 ' . $local(substr($digitos, 2)),
+            strlen($digitos) === 13 && str_starts_with($digitos, '521') => '+52 1 ' . $local(substr($digitos, 3)),
+            strlen($digitos) === 11 && str_starts_with($digitos, '1') => '+1 ' . $local(substr($digitos, 1)),
+            default => $texto,
+        };
+    }
+
+    /**
+     * El teléfono guardado, dejando solo los dígitos (quita espacios, guiones,
+     * paréntesis, puntos y "+"). Funciona igual en MySQL y en SQLite (pruebas).
+     */
+    private const SQL_TELEFONO_SOLO_DIGITOS = "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(telefono, ''), ' ', ''), '-', ''), '(', ''), ')', ''), '.', ''), '+', '')";
+
+    /**
+     * ¿Lo que escribieron en el buscador parece un teléfono? Solo números,
+     * espacios, guiones, paréntesis, puntos o "+", con al menos un dígito.
+     */
+    public static function pareceTelefono(?string $texto): bool
+    {
+        $texto = trim((string) $texto);
+
+        return $texto !== '' && preg_match('/^[\d\s\-().+]+$/', $texto) === 1 && preg_match('/\d/', $texto) === 1;
+    }
+
+    /**
+     * Busca por teléfono comparando solo los dígitos: "468 105 7565",
+     * "468-105-7565" y "4681057565" encuentran al mismo cliente, sin importar
+     * cómo se guardó. Si el texto trae letras se compara tal cual.
+     * Uso: ->buscarTelefono($q)  /  ->orBuscarTelefono($q)
+     */
+    public function scopeBuscarTelefono($query, ?string $texto, string $boolean = 'and')
+    {
+        $texto = trim((string) $texto);
+        if ($texto === '') {
+            return $query;
+        }
+
+        if (self::pareceTelefono($texto)) {
+            $digitos = preg_replace('/\D/', '', $texto);
+
+            return $query->whereRaw(self::SQL_TELEFONO_SOLO_DIGITOS . ' LIKE ?', ['%' . $digitos . '%'], $boolean);
+        }
+
+        return $query->where('telefono', 'like', '%' . $texto . '%', $boolean);
+    }
+
+    public function scopeOrBuscarTelefono($query, ?string $texto)
+    {
+        return $this->scopeBuscarTelefono($query, $texto, 'or');
+    }
+
+    /**
      * Columnas donde se captura la dirección (colonia, comunidad o zona).
      */
     public const COLUMNAS_DIRECCION = ['domicilio', 'comunidad', 'zona'];

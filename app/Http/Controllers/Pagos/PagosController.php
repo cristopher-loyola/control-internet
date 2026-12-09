@@ -54,7 +54,8 @@ class PagosController extends Controller
                 $query->where(function ($sq) use ($q) {
                     $sq->where('nombre_cliente', 'like', "%{$q}%")
                         ->orWhere('numero_servicio', 'like', "%{$q}%")
-                        ->orWhere('telefono', 'like', "%{$q}%");
+                        // Compara solo dígitos: encuentra "468 105 7565" aunque se guardó "4681057565"
+                        ->orBuscarTelefono($q);
                 });
             })
             // Filtro por dirección (domicilio, comunidad o zona)
