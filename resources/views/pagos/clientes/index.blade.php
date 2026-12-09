@@ -13,7 +13,7 @@
                 </div>
             @endif
 
-            <div class="flex justify-between items-center mb-4 gap-3">
+            <div class="flex flex-wrap justify-between items-center mb-4 gap-3">
                 <form action="{{ route('pagos.clientes.index') }}" method="GET" class="flex items-center gap-2" x-on:submit="isLoading = true">
                     <input type="text" name="q" value="{{ request('q') }}" placeholder="Buscar por nombre, número o teléfono..." class="form-input rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm py-1 w-64">
                     <select name="tec" class="form-select rounded-md border-gray-300 text-sm py-1 px-2">
@@ -38,11 +38,16 @@
                     @endif
                 </form>
 
-                <div class="flex gap-3">
+                {{-- Los botones pasan a otro renglón si no caben, sin partir su texto (igual que en Clientes del admin) --}}
+                <div class="flex flex-wrap gap-3 text-nowrap">
                     {{-- <button type="button" class="btn btn-success" style="background-color: #15803d; border-color: #15803d;" x-data x-on:click.prevent="$dispatch('open-modal', 'pagos-clientes-import-cartera')" title="Importar Cartera (Excel CSV)">Importar Cartera</button> --}}
                     <button type="button" class="btn btn-primary" x-data x-on:click.prevent="$dispatch('open-modal', 'pagos-clientes-add-confirm')">Añadir</button>
                     <button type="button" class="btn btn-secondary" x-data x-on:click.prevent="$dispatch('open-modal', 'pagos-clientes-historial-buscar')">Buscar historial</button>
-                    <button type="button" class="btn btn-info" x-data x-on:click.prevent="cargarNumerosDisponibles(); $dispatch('open-modal', 'pagos-clientes-numeros-disponibles')" title="Ver números de cliente disponibles">Números disponibles</button>
+                    <button type="button" class="btn btn-numeros" x-data x-on:click.prevent="cargarNumerosDisponibles(); $dispatch('open-modal', 'pagos-clientes-numeros-disponibles')" title="Ver números de cliente disponibles">
+                        {{-- "#": indica que muestra números de cliente --}}
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 9h14M5 15h14M10 3 8 21M16 3l-2 18"/></svg>
+                        <span>Números disponibles</span>
+                    </button>
                     <a :href="selected ? '{{ route('pagos.clientes.historial', ['numero' => '__NUM__']) }}'.replace('__NUM__', form.numero_servicio ?? '') : '#'" :class="selected ? 'btn btn-info' : 'btn btn-primary info'" :aria-disabled="!selected">Historial</a>
                 </div>
             </div>
@@ -54,6 +59,28 @@
                         .skel::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.5),transparent);animation:skel-shimmer 1.4s infinite}
                         @keyframes skel-shimmer{100%{transform:translateX(100%)}}
                         @media (prefers-reduced-motion:reduce){.skel::after{animation:none}}
+
+                        /* Botón "Números disponibles": es una consulta, así que va en contorno
+                           (el más discreto de la barra). Igual que en Clientes del admin. */
+                        .btn-numeros {
+                            --bs-btn-bg: #ffffff;
+                            --bs-btn-color: #1e293b;
+                            --bs-btn-border-color: #cbd5e1;
+                            --bs-btn-hover-bg: #f1f5f9;
+                            --bs-btn-hover-color: #0f172a;
+                            --bs-btn-hover-border-color: #94a3b8;
+                            --bs-btn-active-bg: #e2e8f0;
+                            --bs-btn-active-color: #0f172a;
+                            --bs-btn-active-border-color: #94a3b8;
+                            --bs-btn-focus-box-shadow: 0 0 0 0.2rem rgba(37, 99, 235, 0.35);
+                            display: inline-flex;
+                            align-items: center;
+                            justify-content: center;
+                            gap: 0.5rem;
+                            font-weight: 500;
+                        }
+                        .btn-numeros svg { flex-shrink: 0; color: #64748b; }
+                        .btn-numeros:hover svg { color: #334155; }
                     </style>
 
                     @if (session('status') === 'cliente-actualizado')

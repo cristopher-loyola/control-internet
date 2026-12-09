@@ -92,12 +92,14 @@
                     </button>
                     <button
                         type="button"
-                        class="btn btn-info"
+                        class="btn btn-numeros"
                         x-data
                         x-on:click.prevent="cargarNumerosDisponibles(); $dispatch('open-modal', 'admin-clientes-numeros-disponibles')"
                         title="Ver números de cliente disponibles"
                     >
-                        Números disponibles
+                        {{-- "#": indica que muestra números de cliente --}}
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 9h14M5 15h14M10 3 8 21M16 3l-2 18"/></svg>
+                        <span>Números disponibles</span>
                     </button>
                     {{-- Botón Historial oculto
                     <a
@@ -136,6 +138,29 @@
                             .max-w-none .py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
                             .max-w-none { padding-left: 0.5rem; padding-right: 0.5rem; }
                         }
+
+                        /* Botón "Números disponibles": es una consulta, así que va en contorno
+                           (el más discreto de la barra). Grises pizarra del mismo tono que el
+                           encabezado azul marino; foco con el azul del botón "Añadir". */
+                        .btn-numeros {
+                            --bs-btn-bg: #ffffff;
+                            --bs-btn-color: #1e293b;
+                            --bs-btn-border-color: #cbd5e1;
+                            --bs-btn-hover-bg: #f1f5f9;
+                            --bs-btn-hover-color: #0f172a;
+                            --bs-btn-hover-border-color: #94a3b8;
+                            --bs-btn-active-bg: #e2e8f0;
+                            --bs-btn-active-color: #0f172a;
+                            --bs-btn-active-border-color: #94a3b8;
+                            --bs-btn-focus-box-shadow: 0 0 0 0.2rem rgba(37, 99, 235, 0.35);
+                            display: inline-flex;
+                            align-items: center;
+                            justify-content: center;
+                            gap: 0.5rem;
+                            font-weight: 500;
+                        }
+                        .btn-numeros svg { flex-shrink: 0; color: #64748b; }
+                        .btn-numeros:hover svg { color: #334155; }
                     </style>
                     @if (session('status') === 'cliente-creado')
                         <div x-data x-init="Swal.fire({ icon: 'success', title: '¡Éxito!', text: 'Cliente creado correctamente.' })"></div>
