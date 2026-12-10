@@ -727,16 +727,56 @@ class MorosidadService
 
     /**
      * Semáforo de pago para las listas de clientes, con la misma regla que Cortes:
-     * 'corte' (rojo) = debe meses anteriores, se corta; 'mes-actual' (amarillo) =
-     * solo debe el mes en curso, todavía no se corta; 'al-corriente' (verde).
+     * 'al-corriente' (verde); 'mes-actual' (amarillo) = solo debe el mes en curso,
+     * todavía no se corta; 'corte' (rojo) = debe el mes en curso y el mes pasado;
+     * 'moroso' (negro) = debe dos meses anteriores o más, además del mes en curso.
      */
     public function puntoPago(Usuario $usuario, array $adeudo, string $mesActual, int $diaDelMes): string
     {
-        if ($this->debeSerCortado($usuario, $adeudo, $mesActual, $diaDelMes)) {
-            return 'corte';
+        if (! $this->debeSerCortado($usuario, $adeudo, $mesActual, $diaDelMes)) {
+            return ((float) ($adeudo['pendiente'] ?? 0)) <= 0.01 ? 'al-corriente' : 'mes-actual';
         }
 
-        return ((float) ($adeudo['pendiente'] ?? 0)) <= 0.01 ? 'al-corriente' : 'mes-actual';
+        $desde = $this->periodoMasAntiguoAdeudado($usuario, $adeudo, $mesActual);
+
+        return $this->mesesEntre($desde, $mesActual) >= 2 ? 'moroso' : 'corte';
+    }
+
+    /**
+     * Primer mes que el cliente sigue debiendo, con las mismas fuentes que
+     * debeSerCortado(): el adeudo calculado y, si tiene adeudo manual
+     * (importado), el mes de su descripción o su proximo_pago vencido.
+     */
+    private function periodoMasAntiguoAdeudado(Usuario $usuario, array $adeudo, string $mesActual): string
+    {
+        $candidatos = [];
+
+        if (($adeudo['meses_adeudo'] ?? 0) >= 1 && ! empty($adeudo['desde_periodo'])) {
+            $candidatos[] = (string) $adeudo['desde_periodo'];
+        }
+
+        if ((float) ($usuario->adeudo_monto ?? 0) > 0) {
+            $parsedPeriodo = $this->parsePeriodoFromDescripcion($usuario->adeudo_descripcion ?? '');
+            if ($parsedPeriodo) {
+                $candidatos[] = $parsedPeriodo;
+            }
+            if (! empty($usuario->proximo_pago) && preg_match('/^\d{4}-\d{2}$/', (string) $usuario->proximo_pago)) {
+                $candidatos[] = (string) $usuario->proximo_pago;
+            }
+        }
+
+        $candidatos = array_filter($candidatos, fn ($p) => preg_match('/^\d{4}-\d{2}$/', $p) === 1);
+
+        return $candidatos ? min($candidatos) : $mesActual;
+    }
+
+    /** Meses completos de $desde a $hasta, ambos en formato "YYYY-MM". */
+    private function mesesEntre(string $desde, string $hasta): int
+    {
+        [$y1, $m1] = array_map('intval', explode('-', $desde));
+        [$y2, $m2] = array_map('intval', explode('-', $hasta));
+
+        return ($y2 * 12 + $m2) - ($y1 * 12 + $m1);
     }
 
     /**
