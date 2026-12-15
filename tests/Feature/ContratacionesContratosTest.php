@@ -80,6 +80,48 @@ class ContratacionesContratosTest extends TestCase
         }
     }
 
+    public function test_domicilio_de_instalacion_se_copia_con_tab_o_con_el_boton(): void
+    {
+        $this->actingAs($this->contrataciones())
+            ->get(route('contrataciones.contratos.crear', 'permanencia-antena'))
+            ->assertOk()
+            ->assertSee('x-on:keydown.tab="tabMismoDomicilio($event)"', false)
+            ->assertSee('Usar el mismo domicilio');
+    }
+
+    public function test_el_correo_capturado_va_junto_a_correo_electronico_autorizado(): void
+    {
+        $usuario = $this->contrataciones();
+
+        foreach (array_keys(config('contratos.tipos')) as $tipo) {
+            $this->actingAs($usuario)
+                ->get(route('contrataciones.contratos.crear', $tipo))
+                ->assertOk()
+                ->assertSee('<label for="cn-correo">Correo electrónico</label>', false)
+                ->assertSee('CORREO ELECTRÓNICO AUTORIZADO:</td><td class="c correo" x-text="f.correo"></td>', false);
+        }
+    }
+
+    public function test_casillas_si_no_ya_marcadas(): void
+    {
+        $usuario = $this->contrataciones();
+        $vacia = '<span class="caja"></span>';
+        $marcada = '<span class="caja si"></span>';
+
+        foreach (array_keys(config('contratos.tipos')) as $tipo) {
+            $this->actingAs($usuario)
+                ->get(route('contrataciones.contratos.crear', $tipo))
+                ->assertOk()
+                // Correo: Factura a mano; Carta de Derechos Mínimos y Contrato de Adhesión en SI
+                ->assertSee("Factura</td><td class=\"b\">SI $vacia NO $vacia", false)
+                ->assertSee("Carta de Derechos Mínimos</td><td class=\"b\">SI $marcada NO $vacia", false)
+                ->assertSee("Contrato de Adhesión</td><td class=\"b\">SI $marcada NO $vacia", false)
+                // No autoriza ceder su información; sí acepta llamadas de promociones
+                ->assertSee("SI $vacia NO $marcada autoriza que su información", false)
+                ->assertSee("acepta SI $marcada NO $vacia recibir llamadas", false);
+        }
+    }
+
     public function test_el_formulario_empieza_vacio_para_un_cliente_nuevo(): void
     {
         // Los contratos son para clientes que aún no están dados de alta: no se cargan datos de la base

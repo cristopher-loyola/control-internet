@@ -40,6 +40,13 @@
         #contr-contrato .cn-segmento input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
         #contr-contrato .cn-segmento label:has(input:checked) { background: #fff; color: #151615; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
         #contr-contrato .cn-segmento label:has(input:focus-visible) { outline: 2px solid #151615; outline-offset: 1px; }
+        #contr-contrato .cn-sugerencia { justify-self: start; display: inline-flex; align-items: center; gap: .375rem; min-height: 2rem; margin: 0; padding: 0;
+                                         border: 0; background: none; color: #6b7280; font-size: .8125rem; text-decoration: underline; text-underline-offset: 2px; }
+        #contr-contrato .cn-sugerencia:hover { color: #151615; }
+        #contr-contrato .cn-sugerencia:focus-visible { outline: 2px solid #151615; outline-offset: 2px; border-radius: .25rem; }
+        #contr-contrato .cn-sugerencia kbd { padding: 0 .3125rem; border: 1px solid #d1d5db; border-radius: .25rem; background: #fff; color: #6b7280;
+                                             font-family: inherit; font-size: .6875rem; line-height: 1.25rem; box-shadow: none; }
+        @media (hover: none) { #contr-contrato .cn-sugerencia { min-height: 2.75rem; } #contr-contrato .cn-sugerencia kbd { display: none; } }
         #contr-contrato .cn-nota { margin: 0; padding: .75rem .875rem; border-radius: .5rem; background: #F3F3F3; font-size: .8125rem; color: #6b7280; }
 
         /* Vista previa: la hoja mide 8.5in y se escala al ancho disponible */
@@ -63,6 +70,7 @@
     {{-- Estilo de la hoja: también se copia al documento que se imprime, por eso es autosuficiente --}}
     <style id="cn-estilo-hoja">
         .ch-hojas { display: flex; flex-direction: column; gap: 16px; width: 816px; }
+        .ch-pagina td.correo { overflow-wrap: anywhere; } /* correos largos parten en la celda */
         .ch-pagina { position: relative; width: 816px; height: 1054px; padding: 34px 44px 40px; overflow: hidden; background: #fff; color: #000;
                      font-family: Arial, Helvetica, sans-serif; font-size: 10px; line-height: 1.22; text-align: left;
                      box-shadow: 0 1px 3px rgba(0,0,0,.12); }
@@ -158,10 +166,25 @@
                 },
                 get domicilio() {
                     let d = t(this.f.calle);
-                    if (t(this.f.ext)) d += ' #' + t(this.f.ext);
+                    const ext = t(this.f.ext).replace(/^#+\s*/, '');
+                    if (ext) d += ' #' + ext;
                     if (t(this.f.int)) d += ' Int. ' + t(this.f.int);
                     if (t(this.f.colonia)) d += (d ? ', ' : '') + t(this.f.colonia);
                     return d;
+                },
+                // Domicilio de instalación vacío + Tab (o el botón) = el mismo domicilio del suscriptor
+                usarMismoDomicilio() {
+                    this.f.dom_instalacion = this.domicilio;
+                    this.$nextTick(() => {
+                        const campo = this.$refs.domInst;
+                        campo.focus();
+                        campo.setSelectionRange(campo.value.length, campo.value.length);
+                    });
+                },
+                tabMismoDomicilio(e) {
+                    if (e.shiftKey || t(this.f.dom_instalacion) || !this.domicilio) return;
+                    e.preventDefault(); // se queda en el campo para agregar algo; el siguiente Tab avanza
+                    this.usarMismoDomicilio();
                 },
                 get domicilioInstalacion() {
                     return t(this.f.dom_instalacion) || this.domicilio;
@@ -259,6 +282,7 @@
                             <div class="cn-campo"><label for="cn-telefono">Teléfono</label><input id="cn-telefono" type="tel" x-model="f.telefono"></div>
                             <div class="cn-campo m"><label for="cn-whatsapp">WhatsApp</label><input id="cn-whatsapp" type="tel" x-model="f.whatsapp"></div>
                             <div class="cn-campo m"><label for="cn-rfc">RFC</label><input id="cn-rfc" type="text" x-model="f.rfc" autocapitalize="characters"></div>
+                            <div class="cn-campo"><label for="cn-correo">Correo electrónico</label><input id="cn-correo" type="email" inputmode="email" autocapitalize="off" spellcheck="false" x-model="f.correo"></div>
                         </div>
                     </fieldset>
 
@@ -276,7 +300,12 @@
                         <legend>Instalación</legend>
                         <div class="cn-campos">
                             <div class="cn-campo"><label for="cn-dom-inst">Domicilio de instalación</label>
-                                <input id="cn-dom-inst" type="text" x-model="f.dom_instalacion" x-bind:placeholder="domicilio ? 'Igual: ' + domicilio : 'Igual al domicilio'"></div>
+                                <input id="cn-dom-inst" type="text" x-ref="domInst" x-model="f.dom_instalacion" autocomplete="off"
+                                       x-bind:placeholder="domicilio || 'Igual al domicilio'" x-on:keydown.tab="tabMismoDomicilio($event)">
+                                <button type="button" class="cn-sugerencia" x-show="domicilio && !f.dom_instalacion.trim()" x-on:click="usarMismoDomicilio()">
+                                    Usar el mismo domicilio <kbd>Tab</kbd>
+                                </button>
+                            </div>
                             <div class="cn-campo m"><label for="cn-fecha-inst">Fecha</label><input id="cn-fecha-inst" type="date" x-model="f.fecha_instalacion"></div>
                             <div class="cn-campo m"><label for="cn-hora">Hora</label><input id="cn-hora" type="time" x-model="f.hora"></div>
                         </div>
@@ -289,7 +318,7 @@
                         </div>
                     </fieldset>
 
-                    <p class="cn-nota">Método de pago, autorizaciones, servicios adicionales y conceptos facturables se imprimen en blanco para llenarse a mano.</p>
+                    <p class="cn-nota">Método de pago, autorización de cargo a tarjeta, el SI/NO de Factura, servicios adicionales y conceptos facturables se imprimen en blanco para llenarse a mano.</p>
                 </div>
 
                 <div class="cn-vista" x-ref="vista" aria-label="Vista previa del contrato">

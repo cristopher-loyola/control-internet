@@ -26,7 +26,7 @@ class ContratosController extends Controller
             'nombre' => '', 'paterno' => '', 'materno' => '',
             'calle' => '', 'ext' => '', 'int' => '', 'colonia' => '',
             'municipio' => 'San Luis de la Paz', 'estado' => 'Gto.', 'cp' => '37900',
-            'telefono' => '', 'tipo_tel' => 'movil', 'whatsapp' => '', 'rfc' => '',
+            'telefono' => '', 'tipo_tel' => 'movil', 'whatsapp' => '', 'rfc' => '', 'correo' => '',
             'marca' => $contrato['marca'], 'modelo' => $contrato['modelo'], 'serie' => '', 'equipos' => $contrato['numero_equipos'],
             'dom_instalacion' => '', 'fecha_instalacion' => '', 'hora' => '',
             'fecha' => now()->format('Y-m-d'),

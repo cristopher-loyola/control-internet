@@ -190,20 +190,22 @@
             <table>
                 <colgroup><col style="width:10%"><col style="width:13%"><col style="width:24%"><col style="width:15%"><col style="width:22%"><col style="width:16%"></colgroup>
                 <tr><td colspan="6" class="banda">EL SUSCRIPTOR AUTORIZA SE LE ENVIE POR CORREO ELECTRÓNICO:</td></tr>
+                {{-- Marcas fijas: Carta y Contrato siempre SI; Factura se marca a mano --}}
                 <tr>
                     <td class="b">Factura</td><td class="b">SI <span class="caja"></span> NO <span class="caja"></span></td>
-                    <td class="b">Carta de Derechos Mínimos</td><td class="b">SI <span class="caja"></span> NO <span class="caja"></span></td>
-                    <td class="b">Contrato de Adhesión</td><td class="b">SI <span class="caja"></span> NO <span class="caja"></span></td>
+                    <td class="b">Carta de Derechos Mínimos</td><td class="b">SI <span class="caja si"></span> NO <span class="caja"></span></td>
+                    <td class="b">Contrato de Adhesión</td><td class="b">SI <span class="caja si"></span> NO <span class="caja"></span></td>
                 </tr>
             </table>
             <table>
                 <colgroup><col style="width:28%"><col style="width:28%"><col style="width:18%"><col style="width:26%"></colgroup>
-                <tr class="alto"><td class="b c">CORREO ELECTRÓNICO AUTORIZADO:</td><td></td><td class="b c">FIRMA SUSCRIPTOR:</td><td></td></tr>
+                <tr class="alto"><td class="b c">CORREO ELECTRÓNICO AUTORIZADO:</td><td class="c correo" x-text="f.correo"></td><td class="b c">FIRMA SUSCRIPTOR:</td><td></td></tr>
                 <tr><td colspan="4" class="banda">AUTORIZACIÓN PARA USO DE INFORMACIÓN DEL SUSCRIPTOR</td></tr>
                 <tr>
+                    {{-- Marcas fijas: 1 siempre NO (no se ceden datos), 2 siempre SI (acepta llamadas de promociones) --}}
                     <td colspan="4" class="ch-autoriza">
-                        <p>1. El {{ $suscriptorTxt }} SI <span class="caja"></span> NO <span class="caja"></span> autoriza que su información sea cedida o transmitida por el {{ $proveedorTxt }} a terceros con fines mercadotécnicos o publicitarios. <b>FIRMA</b>_________________</p>
-                        <p>2. El {{ $comodato ? 'SUSCRIPTOR' : 'suscriptor' }} acepta SI <span class="caja"></span> NO <span class="caja"></span> recibir llamadas del {{ $proveedorTxt }} de promociones de servicios o paquetes. <b>FIRMA</b>_______________</p>
+                        <p>1. El {{ $suscriptorTxt }} SI <span class="caja"></span> NO <span class="caja si"></span> autoriza que su información sea cedida o transmitida por el {{ $proveedorTxt }} a terceros con fines mercadotécnicos o publicitarios. <b>FIRMA</b>_________________</p>
+                        <p>2. El {{ $comodato ? 'SUSCRIPTOR' : 'suscriptor' }} acepta SI <span class="caja si"></span> NO <span class="caja"></span> recibir llamadas del {{ $proveedorTxt }} de promociones de servicios o paquetes. <b>FIRMA</b>_______________</p>
                     </td>
                 </tr>
                 <tr><td colspan="4" class="banda">MEDIOS DE CONTACTO DEL PROVEEDOR PARA QUEJAS, ACLARACIONES, CONSULTAS Y CANCELACIONES</td></tr>
