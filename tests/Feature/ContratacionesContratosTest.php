@@ -254,7 +254,10 @@ class ContratacionesContratosTest extends TestCase
             ->assertOk()
             ->assertSeeInOrder($etiquetas($orden), false)
             // costo de la instalación en Instalación; correo (segunda hoja) al final, antes de la firma
-            ->assertSeeInOrder(['<legend>Instalación</legend>', 'Costo de la instalación', '<legend>Envío por correo</legend>', 'Correo electrónico', '<legend>Firma</legend>'], false);
+            ->assertSeeInOrder(['<legend>Instalación</legend>', 'Costo de la instalación', '<legend>Envío por correo</legend>', 'Correo electrónico', '<legend>Firma</legend>'], false)
+            // Formulario ancho: número de servicio, nombre y apellidos en un mismo renglón (3 de 12 columnas cada uno)
+            ->assertSeeInOrder(['<div class="cn-campo a3"><label for="cn-numero">', '<div class="cn-campo a3"><label for="cn-nombre">',
+                '<div class="cn-campo m a3"><label for="cn-paterno">', '<div class="cn-campo m a3"><label for="cn-materno">'], false);
 
         $this->actingAs($this->contrataciones())
             ->get(route('contrataciones.contratos.crear', 'comodato-6-meses'))

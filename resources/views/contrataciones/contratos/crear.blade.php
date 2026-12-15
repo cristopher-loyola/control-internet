@@ -22,7 +22,10 @@
         #contr-contrato .cn-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 
         /* Formulario */
-        #contr-contrato .cn-form { display: grid; gap: 1.25rem; align-content: start; max-width: 40rem; }
+        /* El formulario se mide a sí mismo: si es ancho, varios campos por renglón (clases aN = N de 12 columnas) */
+        #contr-contrato .cn-form { container-type: inline-size; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr));
+                                   gap: 1.25rem; align-content: start; max-width: 46rem; }
+        #contr-contrato .cn-form > * { grid-column: 1 / -1; }
         #contr-contrato fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
         #contr-contrato legend { float: none; width: auto; margin: 0 0 .5rem; padding: 0; font-size: .75rem; font-weight: 500; color: #6b7280; letter-spacing: .02em; }
         #contr-contrato .cn-campos { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .625rem .5rem; }
@@ -51,6 +54,7 @@
 
         /* Vista previa: la hoja mide 8.5in y se escala al ancho disponible */
         #contr-contrato .cn-vista { padding: .75rem; border-radius: .75rem; background: #F3F3F3; overflow: hidden; }
+        #contr-contrato .cn-escala { width: fit-content; margin-inline: auto; }
         /* El panel del layout usa overflow:hidden, que impide que la vista previa se quede fija (sticky) al bajar.
            clip recorta igual las esquinas sin ese efecto. Solo en esta página. */
         .cs-panel:has(#contr-contrato) { overflow: clip; }
@@ -61,8 +65,21 @@
         }
 
         @container (min-width: 960px) {
-            #contr-contrato .cn-cuerpo { grid-template-columns: 22rem minmax(0, 1fr); align-items: start; }
+            /* Al formulario le toca lo que deja la vista previa (42rem, la hoja a ~80%), entre 22rem y 46rem */
+            #contr-contrato .cn-cuerpo { grid-template-columns: clamp(22rem, 100% - 42rem, 46rem) minmax(0, 1fr); align-items: start; }
             #contr-contrato .cn-vista { position: sticky; top: 1rem; max-height: calc(100vh - 3.5rem); overflow: auto; overscroll-behavior: contain; }
+        }
+        /* Formulario ancho: los campos que caben van en el mismo renglón */
+        @container (min-width: 34rem) {
+            #contr-contrato .cn-campos { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+            #contr-contrato .cn-campo { grid-column: span 12; }
+            #contr-contrato .cn-campo.m { grid-column: span 6; }
+            #contr-contrato .cn-campo.a2 { grid-column: span 2; }
+            #contr-contrato .cn-campo.a3 { grid-column: span 3; }
+            #contr-contrato .cn-campo.a4 { grid-column: span 4; }
+            #contr-contrato .cn-campo.a6 { grid-column: span 6; }
+            #contr-contrato .cn-form > .a4 { grid-column: span 4; }
+            #contr-contrato .cn-form > .a8 { grid-column: span 8; }
         }
         @media (min-width: 640px) { #contr-contrato { padding: 1.5rem; } }
 
@@ -385,29 +402,29 @@
                         <legend>Suscriptor</legend>
                         <div class="cn-campos">
                             {{-- Va en la hoja junto a "SUSCRIPTOR" (en comodato también en "CONTRATO CON NÚMERO") --}}
-                            <div class="cn-campo"><label for="cn-numero">Número de servicio</label><input id="cn-numero" type="text" inputmode="numeric" x-model="f.numero" autocomplete="off"></div>
-                            <div class="cn-campo"><label for="cn-nombre">Nombre</label><input id="cn-nombre" type="text" x-model="f.nombre" autocomplete="off"></div>
-                            <div class="cn-campo m"><label for="cn-paterno">Apellido paterno</label><input id="cn-paterno" type="text" x-model="f.paterno" autocomplete="off"></div>
-                            <div class="cn-campo m"><label for="cn-materno">Apellido materno</label><input id="cn-materno" type="text" x-model="f.materno" autocomplete="off"></div>
+                            <div class="cn-campo a3"><label for="cn-numero">Número de servicio</label><input id="cn-numero" type="text" inputmode="numeric" x-model="f.numero" autocomplete="off"></div>
+                            <div class="cn-campo a3"><label for="cn-nombre">Nombre</label><input id="cn-nombre" type="text" x-model="f.nombre" autocomplete="off"></div>
+                            <div class="cn-campo m a3"><label for="cn-paterno">Apellido paterno</label><input id="cn-paterno" type="text" x-model="f.paterno" autocomplete="off"></div>
+                            <div class="cn-campo m a3"><label for="cn-materno">Apellido materno</label><input id="cn-materno" type="text" x-model="f.materno" autocomplete="off"></div>
                         </div>
                     </fieldset>
 
                     <fieldset>
                         <legend>Domicilio</legend>
                         <div class="cn-campos">
-                            <div class="cn-campo"><label for="cn-calle">Calle</label><input id="cn-calle" type="text" x-model="f.calle" autocomplete="off"></div>
-                            <div class="cn-campo m"><label for="cn-ext">#Ext.</label><input id="cn-ext" type="text" x-model="f.ext"></div>
-                            <div class="cn-campo m"><label for="cn-int">#Int.</label><input id="cn-int" type="text" x-model="f.int"></div>
-                            <div class="cn-campo"><label for="cn-colonia">Colonia</label><input id="cn-colonia" type="text" x-model="f.colonia" autocomplete="off"></div>
-                            <div class="cn-campo"><label for="cn-municipio">Municipio</label>
+                            <div class="cn-campo a6"><label for="cn-calle">Calle</label><input id="cn-calle" type="text" x-model="f.calle" autocomplete="off"></div>
+                            <div class="cn-campo m a3"><label for="cn-ext">#Ext.</label><input id="cn-ext" type="text" x-model="f.ext"></div>
+                            <div class="cn-campo m a3"><label for="cn-int">#Int.</label><input id="cn-int" type="text" x-model="f.int"></div>
+                            <div class="cn-campo a4"><label for="cn-colonia">Colonia</label><input id="cn-colonia" type="text" x-model="f.colonia" autocomplete="off"></div>
+                            <div class="cn-campo a4"><label for="cn-municipio">Municipio</label>
                                 <select id="cn-municipio" x-model="f.municipio" x-on:change="cambiarMunicipio($event.target)">
                                     @foreach ($municipios as $nombre => $cp)
                                         <option value="{{ $nombre }}" data-cp="{{ $cp }}">{{ $nombre }}</option>
                                     @endforeach
                                 </select>
                             </div>
-                            <div class="cn-campo m"><label for="cn-estado">Estado</label><input id="cn-estado" type="text" x-model="f.estado"></div>
-                            <div class="cn-campo m"><label for="cn-cp">C.P.</label><input id="cn-cp" type="text" inputmode="numeric" x-model="f.cp"></div>
+                            <div class="cn-campo m a2"><label for="cn-estado">Estado</label><input id="cn-estado" type="text" x-model="f.estado"></div>
+                            <div class="cn-campo m a2"><label for="cn-cp">C.P.</label><input id="cn-cp" type="text" inputmode="numeric" x-model="f.cp"></div>
                             <label class="cn-check"><input type="checkbox" x-model="f.mismo_domicilio"> Es también el domicilio de instalación</label>
                         </div>
                     </fieldset>
@@ -415,16 +432,16 @@
                     <fieldset>
                         <legend>Contacto</legend>
                         <div class="cn-campos">
-                            <div class="cn-campo">
+                            <div class="cn-campo a3">
                                 <span class="cn-etiqueta" id="cn-tipo-tel">Tipo de teléfono</span>
                                 <div class="cn-segmento" role="radiogroup" aria-labelledby="cn-tipo-tel">
                                     <label><input type="radio" value="movil" x-model="f.tipo_tel">Móvil</label>
                                     <label><input type="radio" value="fijo" x-model="f.tipo_tel">Fijo</label>
                                 </div>
                             </div>
-                            <div class="cn-campo"><label for="cn-telefono">Teléfono</label><input id="cn-telefono" type="tel" x-model="f.telefono"></div>
-                            <div class="cn-campo m"><label for="cn-whatsapp">WhatsApp</label><input id="cn-whatsapp" type="tel" x-model="f.whatsapp"></div>
-                            <div class="cn-campo m"><label for="cn-rfc">RFC</label><input id="cn-rfc" type="text" x-model="f.rfc" autocapitalize="characters"></div>
+                            <div class="cn-campo a3"><label for="cn-telefono">Teléfono</label><input id="cn-telefono" type="tel" x-model="f.telefono"></div>
+                            <div class="cn-campo m a3"><label for="cn-whatsapp">WhatsApp</label><input id="cn-whatsapp" type="tel" x-model="f.whatsapp"></div>
+                            <div class="cn-campo m a3"><label for="cn-rfc">RFC</label><input id="cn-rfc" type="text" x-model="f.rfc" autocapitalize="characters"></div>
                         </div>
                     </fieldset>
 
@@ -432,7 +449,7 @@
                         <legend>Servicio</legend>
                         <div class="cn-campos">
                             {{-- IPV = antena (Ubiquiti), FCS = fibra (V-Sol). Cuota, folio IFT y megas salen del paquete --}}
-                            <div class="cn-campo"><label for="cn-paquete">Paquete</label>
+                            <div class="cn-campo a6"><label for="cn-paquete">Paquete</label>
                                 <select id="cn-paquete" x-model="f.paquete">
                                     @foreach ($catalogo['redes'] as $clave => $red)
                                         <optgroup label="{{ $red['nombre'] }}">
@@ -450,9 +467,9 @@
                     <fieldset>
                         <legend>Equipo</legend>
                         <div class="cn-campos">
-                            <div class="cn-campo m"><label for="cn-marca">Marca</label><input id="cn-marca" type="text" x-model="f.marca"></div>
+                            <div class="cn-campo m a3"><label for="cn-marca">Marca</label><input id="cn-marca" type="text" x-model="f.marca"></div>
                             {{-- Red con varios modelos (antena): lista; con uno (fibra): se escribe --}}
-                            <div class="cn-campo m"><label for="cn-modelo">Modelo</label>
+                            <div class="cn-campo m a3"><label for="cn-modelo">Modelo</label>
                                 @foreach ($catalogo['redes'] as $clave => $red)
                                     <template x-if="paquete.red === @js($clave)">
                                         @if (count($red['modelos']) > 1)
@@ -467,8 +484,8 @@
                                     </template>
                                 @endforeach
                             </div>
-                            <div class="cn-campo m"><label for="cn-serie">Número de serie</label><input id="cn-serie" type="text" x-model="f.serie" autocapitalize="characters"></div>
-                            <div class="cn-campo m"><label for="cn-equipos">Número de equipos</label><input id="cn-equipos" type="text" x-model="f.equipos"></div>
+                            <div class="cn-campo m a3"><label for="cn-serie">Número de serie</label><input id="cn-serie" type="text" x-model="f.serie" autocapitalize="characters"></div>
+                            <div class="cn-campo m a3"><label for="cn-equipos">Número de equipos</label><input id="cn-equipos" type="text" x-model="f.equipos"></div>
                         </div>
                     </fieldset>
 
@@ -479,11 +496,11 @@
                             <div class="cn-campo" x-show="!f.mismo_domicilio"><label for="cn-dom-inst">Domicilio de instalación</label>
                                 <input id="cn-dom-inst" type="text" x-ref="domInst" x-model="f.dom_instalacion" autocomplete="off" x-on:keydown.tab="tabMismoDomicilio($event)">
                             </div>
-                            <div class="cn-campo m"><label for="cn-fecha-inst">Fecha</label><input id="cn-fecha-inst" type="date" x-model="f.fecha_instalacion"></div>
-                            <div class="cn-campo m"><label for="cn-hora">Hora</label><input id="cn-hora" type="time" x-model="f.hora"></div>
+                            <div class="cn-campo m a4"><label for="cn-fecha-inst">Fecha</label><input id="cn-fecha-inst" type="date" x-model="f.fecha_instalacion"></div>
+                            <div class="cn-campo m a4"><label for="cn-hora">Hora</label><input id="cn-hora" type="time" x-model="f.hora"></div>
                             @if ($contrato['costo_instalacion'])
                                 {{-- Costo de la instalación editable (permanencia voluntaria); compra-venta queda fija --}}
-                                <div class="cn-campo m"><label for="cn-precio">Costo de la instalación</label>
+                                <div class="cn-campo m a4"><label for="cn-precio">Costo de la instalación</label>
                                     <input id="cn-precio" type="text" inputmode="decimal" x-model="f.precio" autocomplete="off">
                                 </div>
                             @endif
@@ -491,14 +508,14 @@
                     </fieldset>
 
                     {{-- Va en la segunda hoja, por eso al final --}}
-                    <fieldset>
+                    <fieldset class="a8">
                         <legend>Envío por correo</legend>
                         <div class="cn-campos">
                             <div class="cn-campo"><label for="cn-correo">Correo electrónico</label><input id="cn-correo" type="email" inputmode="email" autocapitalize="off" spellcheck="false" x-model="f.correo"></div>
                         </div>
                     </fieldset>
 
-                    <fieldset>
+                    <fieldset class="a4">
                         <legend>Firma</legend>
                         <div class="cn-campos">
                             <div class="cn-campo"><label for="cn-fecha">Fecha del contrato</label><input id="cn-fecha" type="date" x-model="f.fecha"></div>
