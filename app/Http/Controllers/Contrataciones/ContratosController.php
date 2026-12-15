@@ -20,15 +20,22 @@ class ContratosController extends Controller
     public function crear(string $tipo): View
     {
         $contrato = config("contratos.tipos.$tipo");
+        $municipios = config('contratos.municipios');
+        $municipio = array_key_first($municipios);
+        // Paquete por defecto del tipo; de su red (antena/fibra) salen marca y modelo
+        $catalogo = ['paquetes' => config('contratos.paquetes'), 'redes' => config('contratos.redes')];
+        $red = $catalogo['redes'][$catalogo['paquetes'][$contrato['paquete']]['red']];
 
         $datos = [
             'numero' => '',
             'nombre' => '', 'paterno' => '', 'materno' => '',
             'calle' => '', 'ext' => '', 'int' => '', 'colonia' => '',
-            'municipio' => 'San Luis de la Paz', 'estado' => 'Gto.', 'cp' => '37900',
+            'municipio' => $municipio, 'estado' => 'Gto.', 'cp' => $municipios[$municipio],
             'telefono' => '', 'tipo_tel' => 'movil', 'whatsapp' => '', 'rfc' => '', 'correo' => '',
-            'marca' => $contrato['marca'], 'modelo' => $contrato['modelo'], 'serie' => '', 'equipos' => $contrato['numero_equipos'],
-            'dom_instalacion' => '', 'fecha_instalacion' => '', 'hora' => '',
+            'paquete' => $contrato['paquete'],
+            'marca' => $red['marca'], 'modelo' => $red['modelos'][0], 'serie' => '', 'equipos' => $contrato['numero_equipos'],
+            'precio' => (string) ($contrato['compra_venta'] ?? ''),
+            'mismo_domicilio' => false, 'dom_instalacion' => '', 'fecha_instalacion' => '', 'hora' => '',
             'fecha' => now()->format('Y-m-d'),
         ];
 
@@ -37,6 +44,8 @@ class ContratosController extends Controller
             'contrato' => $contrato,
             'proveedor' => config('contratos.proveedor'),
             'datos' => $datos,
+            'municipios' => $municipios,
+            'catalogo' => $catalogo,
         ]);
     }
 }

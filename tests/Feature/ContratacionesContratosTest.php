@@ -39,20 +39,21 @@ class ContratacionesContratosTest extends TestCase
         $this->actingAs($usuario)
             ->get(route('contrataciones.contratos.crear', 'permanencia-antena'))
             ->assertOk()
-            ->assertSeeInOrder(['IPV12', '665186', '12 Mb de descarga', 'Indefinido y sin Penalidad', 'COMPRA-VENTA', '$1900.00', '178-2022'])
+            ->assertSeeInOrder(['(INCISO l) Nom numeral 5.1.2.1)', 'Indefinido y sin Penalidad', 'COMPRA-VENTA', '<span x-text="precioTexto"></span> total por', '<td colspan="3" x-text="precioTexto"></td>', '178-2022'], false)
+            ->assertDontSee('$1900.00')
             ->assertSee('images/contratos/qr-178-2022.png', false)
             ->assertDontSee('PAGARÉ');
 
         $this->actingAs($usuario)
             ->get(route('contrataciones.contratos.crear', 'comodato-6-meses'))
             ->assertOk()
-            ->assertSeeInOrder(['FO30', '1344075', '30 Mb de descarga', '10 Mb de subida', 'PLAZO FORZOSO DE:', '6 MESES', 'COMODATO', '$500.00', '591-2022', 'PAGARÉ'])
+            ->assertSeeInOrder(['PLAZO FORZOSO DE:', '6 MESES', 'COMODATO', '$500.00', '591-2022', 'PAGARÉ'])
             ->assertSee('images/contratos/qr-pagare.png', false);
 
         $this->actingAs($usuario)
             ->get(route('contrataciones.contratos.crear', 'comodato-20mb-comunidad'))
             ->assertOk()
-            ->assertSeeInOrder(['FCS20', '665110', '20 Mb de descarga', '5 Mb de subida', '$600.00']);
+            ->assertSeeInOrder(['COMODATO', '$600.00', '591-2022', 'PAGARÉ']);
     }
 
     public function test_el_telefono_de_atencion_es_el_correcto_en_todos(): void
@@ -80,13 +81,96 @@ class ContratacionesContratosTest extends TestCase
         }
     }
 
-    public function test_domicilio_de_instalacion_se_copia_con_tab_o_con_el_boton(): void
+    public function test_palomita_de_mismo_domicilio_para_la_instalacion(): void
+    {
+        $usuario = $this->contrataciones();
+
+        foreach (array_keys(config('contratos.tipos')) as $tipo) {
+            $this->actingAs($usuario)
+                ->get(route('contrataciones.contratos.crear', $tipo))
+                ->assertOk()
+                ->assertSee('<input type="checkbox" x-model="f.mismo_domicilio"> Es también el domicilio de instalación', false)
+                ->assertSee('x-on:keydown.tab="tabMismoDomicilio($event)"', false)
+                // Con la palomita el campo se oculta y la hoja usa domicilio, municipio y estado
+                ->assertSee('<div class="cn-campo" x-show="!f.mismo_domicilio"><label for="cn-dom-inst">', false)
+                ->assertSee('return this.f.mismo_domicilio ? this.domicilioCompleto : t(this.f.dom_instalacion);', false)
+                ->assertDontSee('Usar el mismo domicilio')
+                ->assertViewHas('datos', fn (array $d) => $d['mismo_domicilio'] === false);
+        }
+    }
+
+    public function test_municipio_es_lista_con_san_luis_por_defecto(): void
+    {
+        $usuario = $this->contrataciones();
+
+        foreach (array_keys(config('contratos.tipos')) as $tipo) {
+            $this->actingAs($usuario)
+                ->get(route('contrataciones.contratos.crear', $tipo))
+                ->assertOk()
+                ->assertSeeInOrder([
+                    '<select id="cn-municipio"',
+                    '<option value="San Luis de la Paz" data-cp="37900">',
+                    '<option value="Dolores Hidalgo" data-cp="37800">',
+                    '<option value="San Diego de la Unión" data-cp="37850">',
+                    '</select>',
+                ], false)
+                ->assertViewHas('datos', fn (array $d) => $d['municipio'] === 'San Luis de la Paz' && $d['cp'] === '37900');
+        }
+    }
+
+    public function test_paquetes_solo_ipv_y_fcs_con_su_cuota_folio_y_megas(): void
+    {
+        $paquetes = config('contratos.paquetes');
+
+        $this->assertSame(['IPV12', 'IPV20', 'IPV30', 'IPV40', 'FCS20', 'FCS30', 'FCS40', 'FCS50'], array_keys($paquetes));
+        $this->assertSame(['red' => 'antena', 'cuota' => '300.00', 'folio' => '665186', 'descarga' => 12, 'subida' => 5], $paquetes['IPV12']);
+        $this->assertSame(['red' => 'antena', 'cuota' => '600.00', 'folio' => '665194', 'descarga' => 40, 'subida' => 20], $paquetes['IPV40']);
+        $this->assertSame(['red' => 'fibra', 'cuota' => '300.00', 'folio' => '665110', 'descarga' => 30, 'subida' => 5], $paquetes['FCS20']);
+        $this->assertSame(['red' => 'fibra', 'cuota' => '400.00', 'folio' => '665113', 'descarga' => 50, 'subida' => 10], $paquetes['FCS30']);
+        $this->assertSame(['red' => 'fibra', 'cuota' => '600.00', 'folio' => '665118', 'descarga' => 100, 'subida' => 20], $paquetes['FCS50']);
+        $this->assertSame('Ubiquiti', config('contratos.redes.antena.marca'));
+        $this->assertSame('V-Sol', config('contratos.redes.fibra.marca'));
+    }
+
+    public function test_todos_eligen_paquete_y_la_hoja_lo_toma_de_ahi(): void
+    {
+        $usuario = $this->contrataciones();
+        $porDefecto = [
+            'permanencia-antena' => ['IPV12', 'Ubiquiti', 'LBE 5AC'],
+            'comodato-20mb-comunidad' => ['FCS20', 'V-Sol', 'V2804N-Z'],
+            'comodato-6-meses' => ['FCS20', 'V-Sol', 'V2804N-Z'],
+        ];
+
+        foreach ($porDefecto as $tipo => [$paquete, $marca, $modelo]) {
+            $this->actingAs($usuario)
+                ->get(route('contrataciones.contratos.crear', $tipo))
+                ->assertOk()
+                ->assertSeeInOrder([
+                    '<select id="cn-paquete" x-model="f.paquete">',
+                    '<optgroup label="Antena">', '<option value="IPV12">IPV12 · 12 Mb · $300 al mes</option>', '<option value="IPV40">',
+                    '<optgroup label="Fibra">', '<option value="FCS20">FCS20 · 30 Mb · $300 al mes</option>', '<option value="FCS50">FCS50 · 100 Mb · $600 al mes</option>',
+                ], false)
+                // Paquete, folio, megas, cuota y tecnología de la hoja salen del paquete elegido
+                ->assertSee('<span x-text="f.paquete"></span>', false)
+                ->assertSee('<span x-text="paquete.folio"></span>', false)
+                ->assertSee('<span x-text="paquete.descarga"></span> Mb de descarga', false)
+                ->assertSee('<td class="b c" x-text="red.tecnologia"></td>', false)
+                ->assertDontSee('FO30')
+                ->assertViewHas('datos', fn (array $d) => $d['paquete'] === $paquete && $d['marca'] === $marca && $d['modelo'] === $modelo);
+        }
+    }
+
+    public function test_modelo_es_lista_si_es_antena_y_se_escribe_si_es_fibra(): void
     {
         $this->actingAs($this->contrataciones())
-            ->get(route('contrataciones.contratos.crear', 'permanencia-antena'))
+            ->get(route('contrataciones.contratos.crear', 'comodato-6-meses'))
             ->assertOk()
-            ->assertSee('x-on:keydown.tab="tabMismoDomicilio($event)"', false)
-            ->assertSee('Usar el mismo domicilio');
+            ->assertSeeInOrder([
+                '<template x-if="paquete.red === \'antena\'">',
+                '<select id="cn-modelo" x-model="f.modelo">', '<option value="LBE 5AC">', '<option value="LOCO 5AC">', '<option value="PBE 5AC">', '</select>',
+                '<template x-if="paquete.red === \'fibra\'">',
+                '<input id="cn-modelo" type="text" x-model="f.modelo">',
+            ], false);
     }
 
     public function test_el_correo_capturado_va_junto_a_correo_electronico_autorizado(): void
@@ -119,6 +203,26 @@ class ContratacionesContratosTest extends TestCase
                 // No autoriza ceder su información; sí acepta llamadas de promociones
                 ->assertSee("SI $vacia NO $marcada autoriza que su información", false)
                 ->assertSee("acepta SI $marcada NO $vacia recibir llamadas", false);
+        }
+    }
+
+    public function test_permanencia_voluntaria_tiene_precio_editable_en_1600(): void
+    {
+        $usuario = $this->contrataciones();
+
+        $this->actingAs($usuario)
+            ->get(route('contrataciones.contratos.crear', 'permanencia-antena'))
+            ->assertOk()
+            ->assertSee('<label for="cn-precio">Costo de la instalación</label>', false)
+            ->assertViewHas('datos', fn (array $d) => $d['precio'] === '1600');
+
+        // Comodato: el equipo se presta, sin precio; el costo de instalación es fijo
+        foreach (['comodato-6-meses' => '$500.00', 'comodato-20mb-comunidad' => '$600.00'] as $tipo => $costo) {
+            $this->actingAs($usuario)
+                ->get(route('contrataciones.contratos.crear', $tipo))
+                ->assertOk()
+                ->assertDontSee('cn-precio', false)
+                ->assertSee('<td colspan="3">' . $costo . '</td>', false);
         }
     }
 

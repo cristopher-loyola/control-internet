@@ -3,8 +3,9 @@
 /*
  * Contratos de adhesión que imprime Contrataciones.
  * Lo de aquí es el texto FIJO de cada carátula, copiado tal cual de los Word originales
- * (registro PROFECO, paquete, folio IFT, precios, equipo). Lo que se llena por cliente
- * va en el formulario de la vista; pago y autorizaciones se imprimen en blanco.
+ * (registro PROFECO, precios, equipo). El paquete se elige en el formulario (ver 'paquetes'):
+ * de él salen cuota, folio IFT, megas, tecnología y la marca del equipo.
+ * Lo que se llena por cliente va en el formulario; pago y autorizaciones se imprimen en blanco.
  */
 
 $proveedor = [
@@ -18,7 +19,7 @@ $proveedor = [
     'pago_deposito' => 'cuenta 0172175983 BBVA a nombre de Jaime Mendieta Espínola',
 ];
 
-// Comodato: los dos comparten registro PROFECO, equipo y pagaré; cambian paquete, velocidad y costo
+// Comodato: los dos comparten registro PROFECO y pagaré; cambian el paquete por defecto y el costo
 $comodato = [
     'nombre' => 'Comodato',
     'encabezado' => [
@@ -32,17 +33,14 @@ $comodato = [
     'web_texto' => 'https://www.controlinternet.com.mx',
     // Formato del documento: 'comodato' lleva número de contrato, "el SUSCRIPTOR/PROVEEDOR" en mayúsculas y pagaré
     'formato' => 'comodato',
+    'paquete' => 'FCS20', // el que aparece elegido; se cambia en el formulario
     'paquete_nota' => null,
-    'tecnologia' => 'Fibra óptica',
-    'mensualidad' => '$ 300.00',
     'reconexion' => '$ 50.00',
     'plazo_forzoso' => '6 MESES',
     'penalidad' => 'PAGO DEL 20% DE LOS MESES RESTANTES AL PLAZO FORZOSO',
     'equipo_entrega' => 'COMODATO',
-    'marca' => 'V-Sol',
-    'modelo' => 'V2804N-Z',
     'numero_equipos' => 'UNO',
-    'compra_venta' => null,
+    'compra_venta' => null, // comodato: el equipo se presta, no se vende
     'dias_instalacion' => 7,
     'profeco_fecha' => '06/10/2022',
     'profeco_numero' => '591-2022',
@@ -58,6 +56,32 @@ $comodato = [
 return [
     'proveedor' => $proveedor,
 
+    // Municipio => C.P. de la cabecera. El primero queda por defecto en el formulario.
+    'municipios' => [
+        'San Luis de la Paz' => '37900',
+        'Dolores Hidalgo' => '37800',
+        'San Diego de la Unión' => '37850',
+    ],
+
+    // Paquetes que se contratan: solo IPV (antena) y FCS (fibra).
+    // Cuota y folio IFT de la tabla de paquetes; bajada de la página (planes 300 a 600); subida = columna MbpsS.
+    'paquetes' => [
+        'IPV12' => ['red' => 'antena', 'cuota' => '300.00', 'folio' => '665186', 'descarga' => 12, 'subida' => 5],
+        'IPV20' => ['red' => 'antena', 'cuota' => '400.00', 'folio' => '665190', 'descarga' => 20, 'subida' => 10],
+        'IPV30' => ['red' => 'antena', 'cuota' => '500.00', 'folio' => '665192', 'descarga' => 30, 'subida' => 15],
+        'IPV40' => ['red' => 'antena', 'cuota' => '600.00', 'folio' => '665194', 'descarga' => 40, 'subida' => 20],
+        'FCS20' => ['red' => 'fibra', 'cuota' => '300.00', 'folio' => '665110', 'descarga' => 30, 'subida' => 5],
+        'FCS30' => ['red' => 'fibra', 'cuota' => '400.00', 'folio' => '665113', 'descarga' => 50, 'subida' => 10],
+        'FCS40' => ['red' => 'fibra', 'cuota' => '500.00', 'folio' => '665117', 'descarga' => 70, 'subida' => 15],
+        'FCS50' => ['red' => 'fibra', 'cuota' => '600.00', 'folio' => '665118', 'descarga' => 100, 'subida' => 20],
+    ],
+
+    // Antena o fibra: texto de "tecnología" en la carátula y equipo (con más de un modelo se elige de lista)
+    'redes' => [
+        'antena' => ['nombre' => 'Antena', 'tecnologia' => 'Inalámbrico. Ilimitado', 'marca' => 'Ubiquiti', 'modelos' => ['LBE 5AC', 'LOCO 5AC', 'PBE 5AC']],
+        'fibra' => ['nombre' => 'Fibra', 'tecnologia' => 'Fibra óptica', 'marca' => 'V-Sol', 'modelos' => ['V2804N-Z']],
+    ],
+
     'tipos' => [
         'permanencia-antena' => [
             'nombre' => 'Permanencia voluntaria',
@@ -72,22 +96,16 @@ return [
             'web' => 'https://www.controlinternet.com.mx',
             'web_texto' => 'www.controlinternet.com.mx',
             'formato' => 'antena',
-            'paquete' => 'IPV12',
+            'paquete' => 'IPV12', // el que aparece elegido; se cambia en el formulario
             'paquete_nota' => '(INCISO l) Nom numeral 5.1.2.1)',
-            'folio_ift' => '665186',
-            'descarga' => '12',
-            'subida' => '5',
-            'tecnologia' => 'Inalámbrico. Ilimitado',
-            'mensualidad' => '$300.00',
             'reconexion' => '$50.00',
             'plazo_forzoso' => null, // Indefinido y sin Penalidad
             'penalidad' => null,
             'equipo_entrega' => 'COMPRA-VENTA',
-            'marca' => 'Ubiquiti',
-            'modelo' => 'LBE 5AC',
             'numero_equipos' => 'Uno',
-            'compra_venta' => '$1900.00',
-            'costo' => '$1900.00',
+            // Precio del equipo en compra-venta (también va como costo de instalación). Se edita en el formulario.
+            'compra_venta' => '1600',
+            'costo' => null,
             'dias_instalacion' => 10,
             'profeco_fecha' => '31/03/2022',
             'profeco_numero' => '178-2022',
@@ -98,19 +116,11 @@ return [
 
         'comodato-20mb-comunidad' => array_merge($comodato, [
             'detalle' => '20 Mb · Comunidad',
-            'paquete' => 'FCS20',
-            'folio_ift' => '665110',
-            'descarga' => '20',
-            'subida' => '5',
             'costo' => '$600.00',
         ]),
 
         'comodato-6-meses' => array_merge($comodato, [
             'detalle' => 'Contrato de 6 meses',
-            'paquete' => 'FO30',
-            'folio_ift' => '1344075',
-            'descarga' => '30',
-            'subida' => '10',
             'costo' => '$500.00',
         ]),
     ],

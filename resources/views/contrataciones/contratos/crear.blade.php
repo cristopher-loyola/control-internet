@@ -30,9 +30,16 @@
         #contr-contrato .cn-campo.m { grid-column: span 3; }
         #contr-contrato .cn-campo.s { grid-column: span 2; }
         #contr-contrato .cn-campo label, #contr-contrato .cn-etiqueta { margin: 0; font-size: .8125rem; font-weight: 500; color: #151615; }
-        #contr-contrato .cn-campo input:not([type=radio]) { width: 100%; min-height: 2.5rem; padding: 0 .625rem; border: 1px solid #d1d5db; border-radius: .5rem;
-                                          background: #fff; color: #151615; font-size: .875rem; }
-        #contr-contrato .cn-campo input:focus { outline: none; border-color: #151615; box-shadow: 0 0 0 1px #151615; }
+        #contr-contrato .cn-campo input:not([type=radio]),
+        #contr-contrato .cn-campo select { width: 100%; min-height: 2.5rem; padding: 0 .625rem; border: 1px solid #d1d5db; border-radius: .5rem;
+                                          background-color: #fff; color: #151615; font-size: .875rem; }
+        #contr-contrato .cn-campo select { padding-right: 2.25rem; }
+        #contr-contrato .cn-campo input:focus, #contr-contrato .cn-campo select:focus { outline: none; border-color: #151615; box-shadow: 0 0 0 1px #151615; }
+        #contr-contrato .cn-check { grid-column: 1 / -1; justify-self: start; display: inline-flex; align-items: center; gap: .5rem; min-height: 2.5rem; margin: 0;
+                                    font-size: .875rem; color: #151615; cursor: pointer; }
+        #contr-contrato .cn-check input { width: 1.125rem; height: 1.125rem; margin: 0; border-color: #9ca3af; border-radius: .25rem; color: #151615; cursor: pointer; }
+        #contr-contrato .cn-check input:focus { box-shadow: none; }
+        #contr-contrato .cn-check input:focus-visible { outline: 2px solid #151615; outline-offset: 2px; }
         #contr-contrato .cn-campo input::placeholder { color: #9ca3af; }
         #contr-contrato .cn-segmento { display: inline-grid; grid-template-columns: 1fr 1fr; padding: .1875rem; border-radius: .5rem; background: #F3F3F3; }
         #contr-contrato .cn-segmento label { position: relative; display: flex; align-items: center; justify-content: center; min-height: 2.125rem; padding: 0 .75rem;
@@ -40,13 +47,6 @@
         #contr-contrato .cn-segmento input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
         #contr-contrato .cn-segmento label:has(input:checked) { background: #fff; color: #151615; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
         #contr-contrato .cn-segmento label:has(input:focus-visible) { outline: 2px solid #151615; outline-offset: 1px; }
-        #contr-contrato .cn-sugerencia { justify-self: start; display: inline-flex; align-items: center; gap: .375rem; min-height: 2rem; margin: 0; padding: 0;
-                                         border: 0; background: none; color: #6b7280; font-size: .8125rem; text-decoration: underline; text-underline-offset: 2px; }
-        #contr-contrato .cn-sugerencia:hover { color: #151615; }
-        #contr-contrato .cn-sugerencia:focus-visible { outline: 2px solid #151615; outline-offset: 2px; border-radius: .25rem; }
-        #contr-contrato .cn-sugerencia kbd { padding: 0 .3125rem; border: 1px solid #d1d5db; border-radius: .25rem; background: #fff; color: #6b7280;
-                                             font-family: inherit; font-size: .6875rem; line-height: 1.25rem; box-shadow: none; }
-        @media (hover: none) { #contr-contrato .cn-sugerencia { min-height: 2.75rem; } #contr-contrato .cn-sugerencia kbd { display: none; } }
         #contr-contrato .cn-nota { margin: 0; padding: .75rem .875rem; border-radius: .5rem; background: #F3F3F3; font-size: .8125rem; color: #6b7280; }
 
         /* Vista previa: la hoja mide 8.5in y se escala al ancho disponible */
@@ -71,8 +71,9 @@
     <style id="cn-estilo-hoja">
         .ch-hojas { display: flex; flex-direction: column; gap: 16px; width: 816px; }
         .ch-pagina td.correo { overflow-wrap: anywhere; } /* correos largos parten en la celda */
-        .ch-pagina { position: relative; width: 816px; height: 1054px; padding: 34px 44px 40px; overflow: hidden; background: #fff; color: #000;
-                     font-family: Arial, Helvetica, sans-serif; font-size: 10px; line-height: 1.22; text-align: left;
+        /* --extra: px que rellenarHojas() suma a filas y espacios para que el contenido llene la carta completa */
+        .ch-pagina { --extra: 0px; position: relative; box-sizing: border-box; width: 816px; height: 1054px; padding: 24px 28px 36px; overflow: hidden; background: #fff; color: #000;
+                     font-family: Arial, Helvetica, sans-serif; font-size: 11px; line-height: 1.22; text-align: left;
                      box-shadow: 0 1px 3px rgba(0,0,0,.12); }
         .ch-pagina *, .ch-pagina *::before, .ch-pagina *::after { box-sizing: border-box; }
         .ch-pagina p { margin: 0; }
@@ -85,34 +86,36 @@
         .ch-pagina td { padding: 2px 5px; border: 1px solid #000; vertical-align: middle; overflow-wrap: anywhere; }
         .ch-pagina .bloque { margin-top: 6px; border: 3px double #000; }
         .ch-pagina .bloque table + table { margin-top: -1px; }
-        .ch-pagina .bloque td { border-color: #000; }
+        .ch-pagina .bloque td { padding-top: calc(3px + var(--extra)); padding-bottom: calc(3px + var(--extra)); border-color: #000; }
         .ch-pagina .banda { background: var(--banda); font-weight: 700; text-align: center; }
         .ch-pagina .etq td { background: var(--banda); font-weight: 700; text-align: center; }
-        .ch-pagina .alto td { height: 19px; }
-        .ch-pagina .alto2 td { height: 30px; }
+        .ch-pagina .alto td { height: calc(20px + 2 * var(--extra)); }
+        .ch-pagina .alto2 td { height: calc(32px + 2 * var(--extra)); }
         .ch-pagina .caja { display: inline-block; width: 19px; height: 10px; margin: 0 2px; border: 1px solid #000; vertical-align: -1px; }
         .ch-pagina .caja.si { background: #000; }
         .ch-pagina .ch-sino { display: block; text-align: center; }
         .ch-pagina .ch-opciones { line-height: 1.5; vertical-align: bottom; }
         .ch-pagina .ch-encabezado td { border: 1px solid #000; padding: 4px 8px; vertical-align: middle; }
-        .ch-pagina .ch-encabezado td.d { font-size: 9.5px; line-height: 1.3; }
-        .ch-pagina .ch-logo img { display: block; width: 260px; max-width: 100%; height: auto; }
+        .ch-pagina .ch-encabezado td.d { font-size: 10.5px; line-height: 1.3; }
+        /* aspect-ratio: el alto del logo se conoce antes de que cargue (rellenarHojas mide la hoja) */
+        .ch-pagina .ch-logo img { display: block; width: 270px; max-width: 100%; height: auto; aspect-ratio: 517 / 173; }
         .ch-pagina .ch-lado { margin-top: 0; }
         .ch-pagina .ch-lado > tbody > tr > td, .ch-pagina .ch-lado > tr > td { padding: 0; border: 0; vertical-align: top; }
-        .ch-pagina .ch-autoriza p + p { margin-top: 8px; }
-        .ch-pagina .ch-profeco { padding: 8px 6px; }
-        .ch-pagina .ch-qr { display: block; width: 76px; height: 76px; margin: 6px auto; }
-        .ch-pagina .ch-firmado { margin-top: 14px; font-size: 11px; }
-        .ch-pagina .ch-firmas { margin-top: 56px; }
-        .ch-pagina .ch-firmas td { border: 0; text-align: center; vertical-align: top; font-size: 11px; }
+        .ch-pagina .ch-autoriza p + p { margin-top: calc(8px + var(--extra)); }
+        .ch-pagina .bloque td.ch-profeco { padding: calc(8px + var(--extra)) 6px; }
+        .ch-pagina .ch-qr { display: block; width: 80px; height: 80px; margin: calc(6px + var(--extra)) auto; }
+        .ch-pagina .ch-firmado { margin-top: calc(14px + 2 * var(--extra)); font-size: 12px; }
+        .ch-pagina .ch-firmas { margin-top: calc(56px + 4 * var(--extra)); }
+        .ch-pagina .ch-firmas td { border: 0; text-align: center; vertical-align: top; font-size: 12px; }
         .ch-pagina .ch-linea { display: inline-block; min-width: 160px; border-bottom: 1px solid #000; }
         .ch-pagina .ch-linea.ch-ancha { min-width: 240px; margin-right: 4px; }
-        .ch-pagina .ch-pagare { margin: 24px 26px 0; padding: 8px 10px 34px; border: 1px solid #000; }
-        .ch-pagina .ch-pagare p + p { margin-top: 12px; }
-        .ch-pagina .ch-leido { margin-top: 40px; }
-        .ch-pagina .ch-firmas-pagare { margin-top: 70px; }
-        .ch-pagina .ch-qr-pagare { width: 120px; height: 120px; margin: 20px 0 0 24px; }
-        .ch-pagina .ch-num { position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; font-size: 11px; }
+        .ch-pagina .ch-pagare { margin: calc(24px + var(--extra)) 26px 0; padding: calc(8px + var(--extra)) 10px calc(34px + 2 * var(--extra)); border: 1px solid #000; }
+        .ch-pagina .ch-pagare, .ch-pagina .ch-leido { font-size: 12px; }
+        .ch-pagina .ch-pagare p + p { margin-top: calc(12px + 2 * var(--extra)); }
+        .ch-pagina .ch-leido { margin-top: calc(40px + 3 * var(--extra)); }
+        .ch-pagina .ch-firmas-pagare { margin-top: calc(70px + 4 * var(--extra)); }
+        .ch-pagina .ch-qr-pagare { width: 120px; height: 120px; margin: calc(20px + 2 * var(--extra)) 0 0 24px; }
+        .ch-pagina .ch-num { position: absolute; left: 0; right: 0; bottom: 16px; text-align: center; font-size: 11px; }
         @media print {
             @page { size: letter; margin: 0; }
             html, body { margin: 0; padding: 0; background: #fff; }
@@ -125,7 +128,8 @@
 
     <script>
         // Datos del contrato en Alpine: el formulario edita f.* y la hoja los muestra al instante
-        window.contratoForm = function (inicial, titulo) {
+        // catalogo: paquetes (IPV/FCS) y redes (antena/fibra) de config/contratos.php
+        window.contratoForm = function (inicial, titulo, catalogo) {
             const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
             const UNIDADES = ['', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce', 'trece', 'catorce', 'quince',
                 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve', 'veinte', 'veintiuno', 'veintidós', 'veintitrés', 'veinticuatro', 'veinticinco',
@@ -140,6 +144,27 @@
             };
             const t = (v) => String(v ?? '').trim();
 
+            // Cada hoja llena la carta completa, sin hueco abajo: busca el --extra (px que crecen filas y espacios)
+            // con el que el contenido toca el margen inferior. Se mide en la vista previa y otra vez en el marco de impresión.
+            const ALTO_HOJA = 1054, MARGEN_ABAJO = 36;
+            const rellenarHojas = (raiz) => {
+                raiz.querySelectorAll('.ch-pagina').forEach((hoja) => {
+                    const flujo = [...hoja.children].filter((e) => !e.classList.contains('ch-num'));
+                    const ultimo = flujo[flujo.length - 1];
+                    const escala = hoja.getBoundingClientRect().height / ALTO_HOJA; // la vista previa va reducida con zoom
+                    if (!ultimo || !escala) return;
+                    const libre = (extra) => {
+                        hoja.style.setProperty('--extra', extra + 'px');
+                        return (hoja.getBoundingClientRect().bottom - ultimo.getBoundingClientRect().bottom) / escala - MARGEN_ABAJO;
+                    };
+                    const libre0 = libre(0);
+                    const crece = libre0 - libre(1); // px que crece la hoja por cada px de --extra
+                    if (crece <= 0) return void libre(0);
+                    let extra = Math.max(-2, Math.floor((libre0 / crece) * 10) / 10);
+                    while (libre(extra) < 0 && extra > -2) extra = Math.round((extra - 0.1) * 10) / 10;
+                });
+            };
+
             return {
                 f: inicial,
                 escala: 1,
@@ -152,6 +177,42 @@
                     };
                     ajustar();
                     new ResizeObserver(ajustar).observe(vista);
+
+                    // Al pasar de antena a fibra (o al revés) cambian marca y modelo del equipo
+                    this.$watch('f.paquete', (nuevo, viejo) => {
+                        const antes = catalogo.paquetes[viejo], ahora = catalogo.paquetes[nuevo];
+                        if (!ahora || (antes && antes.red === ahora.red)) return;
+                        this.f.marca = catalogo.redes[ahora.red].marca;
+                        this.f.modelo = catalogo.redes[ahora.red].modelos[0];
+                    });
+
+                    // Rellenar otra vez cuando cambia lo capturado (puede partir renglones)
+                    let cuadro = 0;
+                    const rellenar = () => {
+                        cancelAnimationFrame(cuadro);
+                        cuadro = requestAnimationFrame(() => rellenarHojas(this.$refs.hojas));
+                    };
+                    this.$nextTick(rellenar);
+                    this.$watch('f', () => this.$nextTick(rellenar));
+                    this.$refs.hojas.querySelectorAll('img').forEach((img) => img.complete || img.addEventListener('load', rellenar));
+
+                    // Ctrl+P: se imprime sin el zoom de la vista previa; medir a tamaño real
+                    const escalaEl = this.$refs.hojas.parentElement;
+                    window.addEventListener('beforeprint', () => { escalaEl.style.zoom = 1; rellenarHojas(this.$refs.hojas); });
+                    window.addEventListener('afterprint', () => { escalaEl.style.zoom = this.escala; rellenar(); });
+                },
+                // "1600" -> "$1600.00" como en el Word; vacío se queda en blanco para llenarse a mano
+                get precioTexto() {
+                    const limpio = t(this.f.precio).replace(/[$,\s]/g, '');
+                    if (!limpio) return '';
+                    const n = Number(limpio);
+                    return Number.isFinite(n) ? '$' + n.toFixed(2) : '$' + limpio;
+                },
+                get paquete() {
+                    return catalogo.paquetes[this.f.paquete] || Object.values(catalogo.paquetes)[0];
+                },
+                get red() {
+                    return catalogo.redes[this.paquete.red];
                 },
                 fechaTexto(iso) {
                     const p = partes(iso);
@@ -172,9 +233,18 @@
                     if (t(this.f.colonia)) d += (d ? ', ' : '') + t(this.f.colonia);
                     return d;
                 },
-                // Domicilio de instalación vacío + Tab (o el botón) = el mismo domicilio del suscriptor
+                // Instalación y pagaré: "Hidalgo #12, Centro, Dolores Hidalgo, Gto."
+                get domicilioCompleto() {
+                    return [this.domicilio, t(this.f.municipio), t(this.f.estado)].filter(Boolean).join(', ');
+                },
+                // C.P. de la cabecera del municipio elegido, salvo que ya hayan escrito otro
+                cambiarMunicipio(select) {
+                    const cps = [...select.options].map((o) => o.dataset.cp);
+                    if (!t(this.f.cp) || cps.includes(t(this.f.cp))) this.f.cp = select.selectedOptions[0].dataset.cp;
+                },
+                // Domicilio de instalación vacío + Tab = copia el del suscriptor para agregarle algo
                 usarMismoDomicilio() {
-                    this.f.dom_instalacion = this.domicilio;
+                    this.f.dom_instalacion = this.domicilioCompleto;
                     this.$nextTick(() => {
                         const campo = this.$refs.domInst;
                         campo.focus();
@@ -182,15 +252,16 @@
                     });
                 },
                 tabMismoDomicilio(e) {
-                    if (e.shiftKey || t(this.f.dom_instalacion) || !this.domicilio) return;
+                    if (e.shiftKey || this.f.mismo_domicilio || t(this.f.dom_instalacion) || !this.domicilio) return;
                     e.preventDefault(); // se queda en el campo para agregar algo; el siguiente Tab avanza
                     this.usarMismoDomicilio();
                 },
+                // Con la palomita es el del suscriptor; sin ella, lo escrito (vacío = se llena a mano)
                 get domicilioInstalacion() {
-                    return t(this.f.dom_instalacion) || this.domicilio;
+                    return this.f.mismo_domicilio ? this.domicilioCompleto : t(this.f.dom_instalacion);
                 },
                 get domicilioPagare() {
-                    return [this.domicilio, t(this.f.municipio), t(this.f.estado)].filter(Boolean).join(', ') || ' ';
+                    return this.domicilioCompleto || ' ';
                 },
                 // Imprime solo las hojas en un documento aparte (sin menú ni formulario)
                 imprimir() {
@@ -212,6 +283,7 @@
                     marco.contentWindow.addEventListener('afterprint', quitar);
                     const imagenes = [...doc.images].map((img) => img.complete ? null : new Promise((ok) => { img.onload = img.onerror = ok; }));
                     Promise.all(imagenes).then(() => {
+                        rellenarHojas(doc); // medido en el propio marco: lo impreso llena la hoja exacta
                         marco.contentWindow.focus();
                         marco.contentWindow.print();
                     });
@@ -224,7 +296,7 @@
         $tituloImpresion = 'Contrato ' . $contrato['nombre'] . ' ' . $contrato['detalle'];
     @endphp
 
-    <div id="contr-contrato" x-data="contratoForm(@js($datos), @js($tituloImpresion))">
+    <div id="contr-contrato" x-data="contratoForm(@js($datos), @js($tituloImpresion), @js($catalogo))">
         <div class="cn-barra">
             <a href="{{ route('contrataciones.contratos.index') }}" class="cn-volver">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -263,9 +335,16 @@
                             <div class="cn-campo m"><label for="cn-ext">#Ext.</label><input id="cn-ext" type="text" x-model="f.ext"></div>
                             <div class="cn-campo m"><label for="cn-int">#Int.</label><input id="cn-int" type="text" x-model="f.int"></div>
                             <div class="cn-campo"><label for="cn-colonia">Colonia</label><input id="cn-colonia" type="text" x-model="f.colonia" autocomplete="off"></div>
-                            <div class="cn-campo"><label for="cn-municipio">Municipio</label><input id="cn-municipio" type="text" x-model="f.municipio"></div>
+                            <div class="cn-campo"><label for="cn-municipio">Municipio</label>
+                                <select id="cn-municipio" x-model="f.municipio" x-on:change="cambiarMunicipio($event.target)">
+                                    @foreach ($municipios as $nombre => $cp)
+                                        <option value="{{ $nombre }}" data-cp="{{ $cp }}">{{ $nombre }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
                             <div class="cn-campo m"><label for="cn-estado">Estado</label><input id="cn-estado" type="text" x-model="f.estado"></div>
                             <div class="cn-campo m"><label for="cn-cp">C.P.</label><input id="cn-cp" type="text" inputmode="numeric" x-model="f.cp"></div>
+                            <label class="cn-check"><input type="checkbox" x-model="f.mismo_domicilio"> Es también el domicilio de instalación</label>
                         </div>
                     </fieldset>
 
@@ -287,24 +366,61 @@
                     </fieldset>
 
                     <fieldset>
+                        <legend>Servicio</legend>
+                        <div class="cn-campos">
+                            {{-- IPV = antena (Ubiquiti), FCS = fibra (V-Sol). Cuota, folio IFT y megas salen del paquete --}}
+                            <div class="cn-campo"><label for="cn-paquete">Paquete</label>
+                                <select id="cn-paquete" x-model="f.paquete">
+                                    @foreach ($catalogo['redes'] as $clave => $red)
+                                        <optgroup label="{{ $red['nombre'] }}">
+                                            @foreach ($catalogo['paquetes'] as $codigo => $p)
+                                                @continue($p['red'] !== $clave)
+                                                <option value="{{ $codigo }}">{{ $codigo }} · {{ $p['descarga'] }} Mb · ${{ (int) $p['cuota'] }} al mes</option>
+                                            @endforeach
+                                        </optgroup>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                    </fieldset>
+
+                    <fieldset>
                         <legend>Equipo</legend>
                         <div class="cn-campos">
                             <div class="cn-campo m"><label for="cn-marca">Marca</label><input id="cn-marca" type="text" x-model="f.marca"></div>
-                            <div class="cn-campo m"><label for="cn-modelo">Modelo</label><input id="cn-modelo" type="text" x-model="f.modelo"></div>
+                            {{-- Red con varios modelos (antena): lista; con uno (fibra): se escribe --}}
+                            <div class="cn-campo m"><label for="cn-modelo">Modelo</label>
+                                @foreach ($catalogo['redes'] as $clave => $red)
+                                    <template x-if="paquete.red === @js($clave)">
+                                        @if (count($red['modelos']) > 1)
+                                            <select id="cn-modelo" x-model="f.modelo">
+                                                @foreach ($red['modelos'] as $modelo)
+                                                    <option value="{{ $modelo }}">{{ $modelo }}</option>
+                                                @endforeach
+                                            </select>
+                                        @else
+                                            <input id="cn-modelo" type="text" x-model="f.modelo">
+                                        @endif
+                                    </template>
+                                @endforeach
+                            </div>
                             <div class="cn-campo m"><label for="cn-serie">Número de serie</label><input id="cn-serie" type="text" x-model="f.serie" autocapitalize="characters"></div>
                             <div class="cn-campo m"><label for="cn-equipos">Número de equipos</label><input id="cn-equipos" type="text" x-model="f.equipos"></div>
+                            @if ($contrato['compra_venta'])
+                                {{-- Compra-venta: costo de la instalación (en la hoja también es lo que se paga por el equipo) --}}
+                                <div class="cn-campo m"><label for="cn-precio">Costo de la instalación</label>
+                                    <input id="cn-precio" type="text" inputmode="decimal" x-model="f.precio" autocomplete="off">
+                                </div>
+                            @endif
                         </div>
                     </fieldset>
 
                     <fieldset>
                         <legend>Instalación</legend>
                         <div class="cn-campos">
-                            <div class="cn-campo"><label for="cn-dom-inst">Domicilio de instalación</label>
-                                <input id="cn-dom-inst" type="text" x-ref="domInst" x-model="f.dom_instalacion" autocomplete="off"
-                                       x-bind:placeholder="domicilio || 'Igual al domicilio'" x-on:keydown.tab="tabMismoDomicilio($event)">
-                                <button type="button" class="cn-sugerencia" x-show="domicilio && !f.dom_instalacion.trim()" x-on:click="usarMismoDomicilio()">
-                                    Usar el mismo domicilio <kbd>Tab</kbd>
-                                </button>
+                            {{-- Con la palomita de Domicilio no se pide: la hoja usa el del suscriptor --}}
+                            <div class="cn-campo" x-show="!f.mismo_domicilio"><label for="cn-dom-inst">Domicilio de instalación</label>
+                                <input id="cn-dom-inst" type="text" x-ref="domInst" x-model="f.dom_instalacion" autocomplete="off" x-on:keydown.tab="tabMismoDomicilio($event)">
                             </div>
                             <div class="cn-campo m"><label for="cn-fecha-inst">Fecha</label><input id="cn-fecha-inst" type="date" x-model="f.fecha_instalacion"></div>
                             <div class="cn-campo m"><label for="cn-hora">Hora</label><input id="cn-hora" type="time" x-model="f.hora"></div>

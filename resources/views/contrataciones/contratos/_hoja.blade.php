@@ -1,6 +1,6 @@
 {{--
     Carátula del contrato de adhesión, copiada de los Word originales.
-    Texto fijo: $contrato (config/contratos.php) y $proveedor. Datos del cliente: Alpine (f.*, getters de contratoForm).
+    Texto fijo: $contrato (config/contratos.php) y $proveedor. Datos del cliente y del paquete elegido: Alpine (f.*, paquete, red).
     Pago y autorizaciones van en blanco: se llenan a mano.
 --}}
 @php
@@ -75,15 +75,15 @@
                 <tr>
                     <td class="b {{ $comodato ? '' : 'c' }}">DESCRIPCIÓN PAQUETE/OFERTA
                         @if ($contrato['paquete_nota'])<br>{{ $contrato['paquete_nota'] }}@endif
-                        <br>{{ $contrato['paquete'] }}</td>
-                    <td colspan="2" class="b"><div class="c">TARIFA</div>FOLIO IFT:<br>{{ $contrato['folio_ift'] }}</td>
+                        <br><span x-text="f.paquete"></span></td>
+                    <td colspan="2" class="b"><div class="c">TARIFA</div>FOLIO IFT:<br><span x-text="paquete.folio"></span></td>
                     <td class="b c">FECHA DE PAGO<br>Modalidad<br>{{ $comodato ? 'Mensualidades' : 'mensualidades' }} fijas<br>POR ADELANTADO</td>
                     <td>Del 01 al 07 de cada mes. Corte de servicio el 08 del mes en curso. Cargo por reconexión $50.00</td>
                 </tr>
                 <tr>
-                    <td class="b c">{{ $contrato['descarga'] }} Mb de descarga<br><br>{{ $contrato['subida'] }} Mb de subida</td>
+                    <td class="b c"><span x-text="paquete.descarga"></span> Mb de descarga<br><br><span x-text="paquete.subida"></span> Mb de subida</td>
                     <td class="b">{{ $comodato ? 'Total, Mensualidad' : 'Total Mensualidad' }}</td>
-                    <td class="b">{{ $contrato['mensualidad'] }} M.N</td>
+                    <td class="b" x-text="@js($comodato ? '$ ' : '$') + paquete.cuota + ' M.N'"></td>
                     @if ($contrato['plazo_forzoso'])
                         <td class="b c">VIGENCIA DEL CONTRATO</td>
                         <td class="b c">PLAZO FORZOSO DE:<br>{{ $contrato['plazo_forzoso'] }}</td>
@@ -92,7 +92,7 @@
                     @endif
                 </tr>
                 <tr>
-                    <td class="b c">{{ $contrato['tecnologia'] }}</td>
+                    <td class="b c" x-text="red.tecnologia"></td>
                     <td class="b">Aplica Tarifa por Reconexión:<br><span class="ch-sino">SI <span class="caja si"></span> NO <span class="caja"></span></span></td>
                     <td class="b">{{ $contrato['reconexion'] }} M.N</td>
                     @if ($contrato['plazo_forzoso'])
@@ -121,7 +121,7 @@
                             <tr><td class="b c">Número de Serie:</td><td x-text="f.serie"></td></tr>
                             <tr><td class="b c">Número de Equipos:</td><td x-text="f.equipos"></td></tr>
                             @if ($contrato['compra_venta'])
-                                <tr><td colspan="2" class="b">Cantidad a pagar por equipo en caso de compra-venta:<br>{{ $contrato['compra_venta'] }} total por <span class="caja"></span>mes <span class="caja"></span>pago único</td></tr>
+                                <tr><td colspan="2" class="b">Cantidad a pagar por equipo en caso de compra-venta:<br><span x-text="precioTexto"></span> total por <span class="caja"></span>mes <span class="caja"></span>pago único</td></tr>
                             @else
                                 <tr><td class="b c">Garantía de cumplimiento de obligación:</td><td>Pagaré para garantizar la devolución del equipo entregado en comodato.</td></tr>
                             @endif
@@ -136,7 +136,11 @@
                             <tr><td colspan="4" class="b c">INSTALACIÓN DEL EQUIPO</td></tr>
                             <tr><td colspan="2" class="b c">Domicilio Instalación:</td><td colspan="2" x-text="domicilioInstalacion"></td></tr>
                             <tr><td class="b">Fecha:</td><td x-text="fechaTexto(f.fecha_instalacion)"></td><td class="b">Hora:</td><td x-text="f.hora"></td></tr>
-                            <tr><td class="b">Costo</td><td colspan="3">{{ $contrato['costo'] }}</td></tr>
+                            @if ($contrato['compra_venta'])
+                                <tr><td class="b">Costo</td><td colspan="3" x-text="precioTexto"></td></tr>
+                            @else
+                                <tr><td class="b">Costo</td><td colspan="3">{{ $contrato['costo'] }}</td></tr>
+                            @endif
                             <tr><td colspan="4">EL PROVEEDOR" deberá efectuar las instalaciones y empezar a prestar el servicio en un plazo que no exceda de {{ $contrato['dias_instalacion'] }} días hábiles posteriores a la firma del contrato.</td></tr>
                         </table>
                     </div>
