@@ -1,116 +1,132 @@
-<x-app-layout title="Cliente">
+<x-app-contrataciones-layout title="Cliente">
     <x-slot name="header">
         <h2 class="font-semibold text-xl text-white leading-tight">
-            Vista completa de datos del usuario seleccionado
+            {{ $cliente->nombre_cliente ?? 'Cliente' }}
         </h2>
     </x-slot>
 
-    <div class="py-6">
-        <div class="max-w-5xl mx-auto sm:px-6 lg:px-8">
-            <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg">
-                <div class="p-6 text-gray-900 dark:text-gray-100">
-                    <div class="mb-4 flex items-center justify-between">
-                         <a href="{{ route('contrataciones.clientes.index') }}" class="btn btn-primary">
-                            Volver a la lista de clientes
-                        </a>
-                        <button
-                            type="button"
-                            class="btn btn-success"
-                            x-data
-                            x-on:click.prevent="$dispatch('open-modal', 'contrataciones-clientes-edit')"
-                            title="Editar cliente"
-                        >
-                            Editar
-                        </button>
-                    </div>
+    {{-- Medidas en CSS propio: Bootstrap pisa p-*, px-* y márgenes de dl/dd --}}
+    <style>
+        #contr-ficha { padding: 1rem; color: #151615; }
+        #contr-ficha .cf-barra { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: 1.25rem; }
+        #contr-ficha .cf-barra .btn { min-height: 2.5rem; display: inline-flex; align-items: center; }
+        #contr-ficha .cf-volver { color: #151615; font-size: .875rem; font-weight: 500; }
+        #contr-ficha dl { display: grid; grid-template-columns: 1fr; gap: 1rem; margin: 0; }
+        #contr-ficha dt { margin: 0 0 .125rem; font-size: .75rem; font-weight: 600; color: #6b7280; text-transform: uppercase; }
+        #contr-ficha dd { margin: 0; font-size: .875rem; overflow-wrap: anywhere; }
+        #contr-ficha .cf-tel { color: inherit; text-decoration: underline !important; text-decoration-color: #d1d5db !important; text-underline-offset: 2px; }
+        @media (min-width: 640px) {
+            #contr-ficha { padding: 1.5rem; max-width: 64rem; }
+            #contr-ficha dl { grid-template-columns: 1fr 1fr; }
+            #contr-ficha .cf-ancho { grid-column: 1 / -1; }
+        }
+    </style>
 
-                    <dl class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <dt class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">ID</dt>
-                            <dd class="text-sm">{{ $cliente->id }}</dd>
-                        </div>
-                        <div>
-                            <dt class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Número de Cliente</dt>
-                            <dd class="text-sm">{{ $cliente->numero_servicio ?? '—' }}</dd>
-                        </div>
-                        <div>
-                            <dt class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Nombre</dt>
-                            <dd class="text-sm">{{ $cliente->nombre_cliente ?? '—' }}</dd>
-                        </div>
-                        <div class="sm:col-span-2">
-                            <dt class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Dirección</dt>
-                            <dd class="text-sm">{{ $cliente->domicilio ?? '—' }}</dd>
-                        </div>
-                        <div>
-                            <dt class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Comunidad</dt>
-                            <dd class="text-sm">{{ $cliente->comunidad ?? '—' }}</dd>
-                        </div>
-                        <div>
-                            <dt class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Número Telefónico</dt>
-                            <dd class="text-sm">{{ $cliente->telefono ?? '—' }}</dd>
-                        </div>
-                        <div>
-                            <dt class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Uso</dt>
-                            <dd class="text-sm">{{ $cliente->uso ?? '—' }}</dd>
-                        </div>
-                        <div>
-                            <dt class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Tecnología</dt>
-                            <dd class="text-sm">{{ $cliente->tecnologia ? strtoupper($cliente->tecnologia) : '—' }}</dd>
-                        </div>
-                        <div>
-                            <dt class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Dispositivo</dt>
-                            <dd class="text-sm">{{ $cliente->dispositivo ?? '—' }}</dd>
-                        </div>
-                        <div>
-                            <dt class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Megas</dt>
-                            <dd class="text-sm">{{ $cliente->megas ?? '—' }}</dd>
-                        </div>
-                        <div>
-                            <dt class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Costo de paquete</dt>
-                            <dd class="text-sm">
-                                @if(!is_null($cliente->tarifa))
-                                    ${{ number_format((float) $cliente->tarifa, 2) }}
-                                @else
-                                    —
-                                @endif
-                            </dd>
-                        </div>
-                        <div>
-                            <dt class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Fecha del siguiente cobro</dt>
-                            <dd class="text-sm">
-                                @if(!is_null($cliente->fecha_contratacion))
-                                    {{ \Carbon\Carbon::parse($cliente->fecha_contratacion)->format('d/m/Y') }}
-                                @else
-                                    —
-                                @endif
-                            </dd>
-                        </div>
-                        <div>
-                            <dt class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Paquete (texto completo)</dt>
-                            <dd class="text-sm">{{ $cliente->paquete ?? '—' }}</dd>
-                        </div>
-                        <div>
-                            <dt class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">ESTATUS</dt>
-                            <dd class="text-sm">
-                                 {{ optional($cliente->estatusServicio)->nombre ?? '—' }}/{{ optional($cliente->estado)->nombre ?? '—' }}
-                            </dd>
-                        </div>
-                        <div>
-                            <dt class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Servicio ID</dt>
-                            <dd class="text-sm">{{ $cliente->servicio_id ?? '—' }}</dd>
-                        </div>
-                        <div>
-                            <dt class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Creado en</dt>
-                            <dd class="text-sm">{{ optional($cliente->created_at)->format('d/m/Y H:i') ?? '—' }}</dd>
-                        </div>
-                        <div>
-                            <dt class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Actualizado en</dt>
-                            <dd class="text-sm">{{ optional($cliente->updated_at)->format('d/m/Y H:i') ?? '—' }}</dd>
-                        </div>
-                    </dl>
-                </div>
-            </div>
+    <div id="contr-ficha">
+        <div class="cf-barra">
+            <a href="{{ route('contrataciones.clientes.index') }}" class="cf-volver">← Clientes</a>
+            <button
+                type="button"
+                class="btn btn-success"
+                x-data
+                x-on:click.prevent="$dispatch('open-modal', 'contrataciones-clientes-edit')"
+                title="Editar cliente"
+            >
+                Editar
+            </button>
         </div>
+
+        <dl>
+            <div>
+                <dt class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">ID</dt>
+                <dd class="text-sm">{{ $cliente->id }}</dd>
+            </div>
+            <div>
+                <dt class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Número de Cliente</dt>
+                <dd class="text-sm">{{ $cliente->numero_servicio ?? '—' }}</dd>
+            </div>
+            <div>
+                <dt class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Nombre</dt>
+                <dd class="text-sm">{{ $cliente->nombre_cliente ?? '—' }}</dd>
+            </div>
+            <div class="cf-ancho">
+                <dt class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Dirección</dt>
+                <dd class="text-sm">{{ $cliente->domicilio ?? '—' }}</dd>
+            </div>
+            <div>
+                <dt class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Comunidad</dt>
+                <dd class="text-sm">{{ $cliente->comunidad ?? '—' }}</dd>
+            </div>
+            <div>
+                <dt class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Número Telefónico</dt>
+                <dd class="text-sm">
+                    @php($telLlamar = preg_replace('/[^\d+]/', '', (string) $cliente->telefono))
+                    @if (strlen(ltrim($telLlamar, '+')) >= 10)
+                        <a href="tel:{{ $telLlamar }}" class="cf-tel">{{ $cliente->telefono_formateado ?? $cliente->telefono }}</a>
+                    @else
+                        {{ $cliente->telefono_formateado ?? '—' }}
+                    @endif
+                </dd>
+            </div>
+            <div>
+                <dt class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Uso</dt>
+                <dd class="text-sm">{{ $cliente->uso ?? '—' }}</dd>
+            </div>
+            <div>
+                <dt class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Tecnología</dt>
+                <dd class="text-sm">{{ $cliente->tecnologia ? strtoupper($cliente->tecnologia) : '—' }}</dd>
+            </div>
+            <div>
+                <dt class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Dispositivo</dt>
+                <dd class="text-sm">{{ $cliente->dispositivo ?? '—' }}</dd>
+            </div>
+            <div>
+                <dt class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Megas</dt>
+                <dd class="text-sm">{{ $cliente->megas ?? '—' }}</dd>
+            </div>
+            <div>
+                <dt class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Costo de paquete</dt>
+                <dd class="text-sm">
+                    @if(!is_null($cliente->tarifa))
+                        ${{ number_format((float) $cliente->tarifa, 2) }}
+                    @else
+                        —
+                    @endif
+                </dd>
+            </div>
+            <div>
+                <dt class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Fecha del siguiente cobro</dt>
+                <dd class="text-sm">
+                    @if(!is_null($cliente->fecha_contratacion))
+                        {{ \Carbon\Carbon::parse($cliente->fecha_contratacion)->format('d/m/Y') }}
+                    @else
+                        —
+                    @endif
+                </dd>
+            </div>
+            <div>
+                <dt class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Paquete (texto completo)</dt>
+                <dd class="text-sm">{{ $cliente->paquete ?? '—' }}</dd>
+            </div>
+            <div>
+                <dt class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">ESTATUS</dt>
+                <dd class="text-sm">
+                     {{ optional($cliente->estatusServicio)->nombre ?? '—' }}/{{ optional($cliente->estado)->nombre ?? '—' }}
+                </dd>
+            </div>
+            <div>
+                <dt class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Servicio ID</dt>
+                <dd class="text-sm">{{ $cliente->servicio_id ?? '—' }}</dd>
+            </div>
+            <div>
+                <dt class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Creado en</dt>
+                <dd class="text-sm">{{ optional($cliente->created_at)->format('d/m/Y H:i') ?? '—' }}</dd>
+            </div>
+            <div>
+                <dt class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Actualizado en</dt>
+                <dd class="text-sm">{{ optional($cliente->updated_at)->format('d/m/Y H:i') ?? '—' }}</dd>
+            </div>
+        </dl>
     </div>
 
     <x-modal name="contrataciones-clientes-edit" :show="$errors->clienteEdit->isNotEmpty()" maxWidth="lg" focusable>
@@ -268,4 +284,4 @@
             </div>
         </form>
     </x-modal>
-</x-app-layout>
+</x-app-contrataciones-layout>

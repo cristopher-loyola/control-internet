@@ -3,6 +3,7 @@
     $layout = match($role) {
         'tecnico' => 'app-tecnico-layout',
         'pagos', 'admin' => 'app-layout',
+        'contrataciones' => 'app-contrataciones-layout',
         default => 'app-sidebar',
     };
 @endphp

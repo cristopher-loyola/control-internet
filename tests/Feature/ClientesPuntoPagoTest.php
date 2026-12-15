@@ -9,7 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * Semáforo de pago junto al nombre en Clientes (Soporte Técnico y Admin),
+ * Semáforo de pago junto al nombre en Clientes (Soporte Técnico, Admin y Contrataciones),
  * con la regla de Cortes: verde al corriente, amarillo solo el mes en curso,
  * rojo debe meses anteriores (por cortar).
  */
@@ -53,7 +53,7 @@ class ClientesPuntoPagoTest extends TestCase
             ->get(route('tecnico.clientes.index'))
             ->assertOk()
             ->assertSeeInOrder($this->semaforoEnOrden(), false)
-            ->assertSee('Debe meses anteriores: por cortar')
+            ->assertSee('Debe el mes en curso y el mes pasado')
             ->assertSee('Adeuda desde noviembre 2026');
     }
 
@@ -65,7 +65,45 @@ class ClientesPuntoPagoTest extends TestCase
             ->get(route('admin.clientes.index'))
             ->assertOk()
             ->assertSeeInOrder($this->semaforoEnOrden(), false)
-            ->assertSee('Debe meses anteriores: por cortar')
+            ->assertSee('Debe el mes en curso y el mes pasado')
             ->assertDontSee('Adeuda desde noviembre 2026');
+    }
+
+    public function test_contrataciones_muestra_el_semaforo_en_tarjetas_y_tabla(): void
+    {
+        $this->clientesConTresEstados();
+
+        $html = $this->actingAs(User::factory()->create(['role' => 'contrataciones']))
+            ->get(route('contrataciones.clientes.index'))
+            ->assertOk()
+            ->assertSeeInOrder($this->semaforoEnOrden(), false)
+            ->assertSee('Debe el mes en curso y el mes pasado')
+            ->getContent();
+
+        // Un punto por cliente en las tarjetas (celular) y otro en la tabla (escritorio)
+        $this->assertSame(2, substr_count($html, 'punto-pago corte'));
+    }
+
+    public function test_contrataciones_pagina_la_lista_de_clientes(): void
+    {
+        Usuario::factory()->count(51)->sequence(fn ($s) => ['numero_servicio' => 9100 + $s->index])->create();
+        $this->partialMock(MorosidadService::class, function ($mock) {
+            $mock->shouldReceive('calcularAdeudoUsuario')->andReturn(['pendiente' => 0]);
+            $mock->shouldReceive('debeSerCortado')->andReturn(false);
+        });
+
+        $usuario = User::factory()->create(['role' => 'contrataciones']);
+
+        $this->actingAs($usuario)
+            ->get(route('contrataciones.clientes.index'))
+            ->assertOk()
+            ->assertSee('Mostrando 1 a 50')
+            ->assertSee('>9149<', false)
+            ->assertDontSee('>9150<', false);
+
+        $this->actingAs($usuario)
+            ->get(route('contrataciones.clientes.index', ['page' => 2]))
+            ->assertOk()
+            ->assertSee('>9150<', false);
     }
 }

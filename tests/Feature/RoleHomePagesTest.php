@@ -34,11 +34,14 @@ class RoleHomePagesTest extends TestCase
         $response->assertSeeText('Dashboard');
     }
 
+    /** Contrataciones no tiene Dashboard: su inicio es Clientes. */
     public function test_contrataciones_home_page_is_accessible(): void
     {
         $user = User::factory()->create(['role' => 'contrataciones']);
-        $response = $this->actingAs($user)->get('/contrataciones');
-        $response->assertStatus(200);
-        $response->assertSeeText('Dashboard');
+        $this->actingAs($user)->get('/contrataciones')
+            ->assertRedirect(route('contrataciones.clientes.index'));
+        $this->actingAs($user)->get(route('contrataciones.clientes.index'))
+            ->assertOk()
+            ->assertSeeText('Clientes');
     }
 }

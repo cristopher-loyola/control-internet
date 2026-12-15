@@ -1,11 +1,11 @@
-<x-app-layout title="Clientes">
+<x-app-contrataciones-layout title="Clientes">
     <x-slot name="header">
         <h2 class="font-semibold text-xl text-white leading-tight">
             {{ __('Clientes') }}
         </h2>
     </x-slot>
 
-    <div class="py-12" x-data="{
+    <div id="contr-clientes" x-data="{
         selected: null,
         createMegasReadonly: false,
         editMegasReadonly: false,
@@ -70,196 +70,250 @@
             }
         }
     }" x-init="Alpine.store('contrataciones', { isNuevoCliente: true })">
-        <div class="max-w-none w-full mx-auto sm:px-4 lg:px-8">
-            <div class="flex justify-between items-center mb-3 gap-3">
-                <form action="{{ route('contrataciones.clientes.index') }}" method="GET" class="flex items-center gap-2" x-on:submit="isLoading = true">
-                    <input
-                        type="text"
-                        name="q"
-                        value="{{ request('q') }}"
-                        placeholder="Buscar por nombre, número o teléfono..."
-                        class="form-input rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm py-1 w-64"
-                    >
-                    <select name="tec" class="form-select rounded-md border-gray-300 text-sm py-1">
-                        <option value="">Filtrar por rango/clave</option>
-                        <option value="ina" {{ request('tec') === 'ina' ? 'selected' : '' }}>INA (1000–4200)</option>
-                        <option value="foi" {{ request('tec') === 'foi' ? 'selected' : '' }}>FOI (4800–5400, 5500–5999)</option>
-                        <option value="fod" {{ request('tec') === 'fod' ? 'selected' : '' }}>FOD (5401–5499, 6000–{{ $fodMax ?? 7414 }})</option>
-                    </select>
-                    <button type="submit" class="btn btn-primary btn-sm">
-                        Buscar
-                    </button>
-                    @if(request('q') || request('tec'))
-                        <a href="{{ route('contrataciones.clientes.index') }}" class="btn btn-secondary btn-sm" style="text-decoration: none;">
-                            Limpiar
-                        </a>
-                    @endif
-                </form>
-                <div class="flex gap-3">
-                    <a
-                        href="#"
-                        class="btn btn-primary"
-                        x-on:click.prevent="$dispatch('open-modal', 'contrataciones-clientes-add-confirm')"
-                        style="text-decoration: none;"
-                    >
-                        Añadir
-                    </a>
-                    <button
-                        type="button"
-                        class="btn btn-secondary"
-                        x-data
+        <style>
+            /* ===== Clientes de Contrataciones: tarjetas en celular/tablet, tabla en escritorio (xl) =====
+               Medidas en CSS propio: Bootstrap define p-*, px-*, gap-* y márgenes de ul/dl/dd con
+               !important u otros valores y pisan a Tailwind. */
+            #contr-clientes { padding: 1rem; }
+            #contr-clientes .cc-barra { display: flex; flex-direction: column; gap: .75rem; margin-bottom: 1rem; }
+            #contr-clientes .cc-buscar { display: grid; grid-template-columns: 1fr auto auto; gap: .5rem; margin: 0; }
+            #contr-clientes .cc-buscar .cc-q { grid-column: 1 / -1; }
+            #contr-clientes .cc-campo { width: 100%; min-height: 2.5rem; border-radius: .5rem; border-color: #d1d5db; }
+            #contr-clientes .cc-acciones { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+            #contr-clientes .cc-acciones .btn, #contr-clientes .cc-buscar .btn { min-height: 2.5rem; white-space: nowrap; }
+            #contr-clientes .cc-aviso { margin-bottom: 1rem; padding: .625rem .875rem; border-radius: .5rem; background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; font-size: .875rem; }
+
+            /* Tarjetas */
+            #contr-clientes .cc-tarjetas { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: 1fr; gap: .75rem; }
+            #contr-clientes .cc-tarjeta { padding: .875rem 1rem; border: 1px solid #E6E6E6; border-radius: .75rem; background: #fff; }
+            #contr-clientes .cc-tarjeta-cabeza { display: flex; align-items: flex-start; gap: .5rem; }
+            #contr-clientes .cc-tarjeta-cabeza .punto-pago { margin-top: .4375rem; }
+            #contr-clientes .cc-nombre { flex: 1; min-width: 0; color: #151615; font-weight: 600; font-size: .9375rem; line-height: 1.35; text-decoration: none; }
+            #contr-clientes .cc-numero { flex-shrink: 0; color: #6b7280; font-size: .8125rem; font-variant-numeric: tabular-nums; }
+            #contr-clientes .cc-datos { display: grid; grid-template-columns: 4.75rem 1fr; gap: .25rem .75rem; margin: .625rem 0 0; font-size: .8125rem; }
+            #contr-clientes .cc-datos dt { margin: 0; color: #6b7280; font-weight: 400; }
+            #contr-clientes .cc-datos dd { margin: 0; color: #151615; min-width: 0; overflow-wrap: anywhere; }
+            #contr-clientes .cc-tarjeta-acciones { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-top: .75rem; }
+            #contr-clientes .cc-tarjeta-acciones .btn { min-height: 2.5rem; display: inline-flex; align-items: center; justify-content: center; }
+            #contr-clientes .cc-tel { color: inherit; text-decoration: underline !important; text-decoration-color: #d1d5db !important; text-underline-offset: 2px; }
+            #contr-clientes .cc-vacio { padding: 2rem 1rem; text-align: center; color: #6b7280; font-size: .875rem; }
+
+            /* Tabla */
+            #contr-clientes .cc-tabla th, #contr-clientes .cc-tabla td { padding: .625rem .75rem !important; vertical-align: middle; }
+            #contr-clientes .cc-tabla th { font-size: .6875rem; font-weight: 500; color: #6b7280; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
+            #contr-clientes .cc-nombre-celda { display: flex; align-items: center; gap: .5rem; max-width: 16rem; }
+            #contr-clientes .cc-sub { margin-top: .125rem; font-size: .75rem; color: #6b7280; }
+            #contr-clientes .cc-fila-acciones { display: flex; gap: .375rem; justify-content: flex-end; }
+
+            .skel{position:relative;overflow:hidden;background-color:rgba(229,231,235,var(--tw-bg-opacity,1));border-radius:4px}
+            .skel::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.5),transparent);animation:skel-shimmer 1.4s infinite}
+            @keyframes skel-shimmer{100%{transform:translateX(100%)}}
+            @media (prefers-reduced-motion:reduce){.skel::after{animation:none}}
+
+            /* El acomodo depende del ancho del panel (no de la pantalla): con el menú lateral abierto
+               una tablet deja poco espacio. Sin soporte de container queries queda en una columna, usable. */
+            #contr-clientes .cc-contenedor { container-type: inline-size; }
+            #contr-clientes .cc-solo-escritorio { display: none; }
+            @media (min-width: 640px) { #contr-clientes { padding: 1.5rem; } }
+            @container (min-width: 560px) {
+                #contr-clientes .cc-buscar { grid-template-columns: minmax(0, 1fr) 12rem auto auto; }
+                #contr-clientes .cc-buscar .cc-q { grid-column: auto; }
+                #contr-clientes .cc-acciones { display: flex; justify-content: flex-end; }
+            }
+            @container (min-width: 680px) {
+                #contr-clientes .cc-tarjetas { grid-template-columns: 1fr 1fr; }
+            }
+            @container (min-width: 880px) {
+                #contr-clientes .cc-solo-movil { display: none !important; }
+                #contr-clientes .cc-solo-escritorio { display: block; }
+                #contr-clientes .cc-barra { flex-direction: row; align-items: center; justify-content: space-between; }
+                #contr-clientes .cc-buscar { display: flex; align-items: center; }
+                #contr-clientes .cc-buscar .cc-q { width: 18rem; }
+                #contr-clientes .cc-buscar .cc-rango { width: 13rem; }
+            }
+        </style>
+
+        @php
+            $hayFiltro = request()->filled('q') || request()->filled('tec');
+            $etiquetaTec = fn ($c) => collect([
+                $c->tecnologia ? strtoupper($c->tecnologia) : null,
+                $c->megas ? $c->megas . ' Mb' : null,
+            ])->filter()->implode(' · ');
+            $telLlamar = function ($c) {
+                $digitos = preg_replace('/[^\d+]/', '', (string) $c->telefono);
+                return strlen(ltrim($digitos, '+')) >= 10 ? $digitos : null;
+            };
+        @endphp
+
+        <div class="cc-contenedor">
+        @if (session('status') === 'cliente-creado')
+            <div class="cc-aviso" role="status">Cliente creado correctamente.</div>
+        @endif
+        @if (session('status') === 'cliente-actualizado')
+            <div class="cc-aviso" role="status">Cliente actualizado correctamente.</div>
+        @endif
+
+        {{-- Búsqueda y acciones --}}
+        <div class="cc-barra">
+            <form action="{{ route('contrataciones.clientes.index') }}" method="GET" class="cc-buscar" role="search" x-on:submit="isLoading = true">
+                <input type="search" name="q" value="{{ request('q') }}"
+                       placeholder="Nombre, número o teléfono" aria-label="Buscar cliente por nombre, número o teléfono"
+                       class="form-input cc-campo cc-q text-sm">
+                <select name="tec" class="form-select cc-campo cc-rango text-sm" aria-label="Filtrar por rango o clave">
+                    <option value="">Todos los rangos</option>
+                    <option value="ina" {{ request('tec') === 'ina' ? 'selected' : '' }}>INA (1000–4200)</option>
+                    <option value="foi" {{ request('tec') === 'foi' ? 'selected' : '' }}>FOI (4800–5400, 5500–5999)</option>
+                    <option value="fod" {{ request('tec') === 'fod' ? 'selected' : '' }}>FOD (5401–5499, 6000–{{ $fodMax ?? 7414 }})</option>
+                </select>
+                <button type="submit" class="btn btn-primary btn-sm">Buscar</button>
+                @if ($hayFiltro)
+                    <a href="{{ route('contrataciones.clientes.index') }}" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center">Limpiar</a>
+                @endif
+            </form>
+            <div class="cc-acciones">
+                <button type="button" class="btn btn-primary"
+                        x-on:click.prevent="$dispatch('open-modal', 'contrataciones-clientes-add-confirm')">
+                    Añadir
+                </button>
+                <button type="button" class="btn btn-secondary"
                         x-on:click.prevent="$dispatch('open-modal', 'contrataciones-clientes-historial-buscar')"
-                        title="Buscar historial por número o nombre"
-                    >
-                        Buscar historial
-                    </button>
-                    <a
-                        href="#"
-                        :href="selected ? '{{ route('contrataciones.clientes.historial', ['numero' => '__NUM__']) }}'.replace('__NUM__', form.numero_servicio ?? '') : '#'"
-                        class="btn btn-secondary disabled"
-                        :class="selected ? 'btn btn-info' : 'btn btn-secondary disabled'"
-                        style="text-decoration: none;"
-                        :aria-disabled="!selected"
-                        title="Ver historial de este número"
-                    >
-                        Historial
-                    </a>
-                </div>
+                        title="Buscar historial por número o nombre">
+                    Buscar historial
+                </button>
             </div>
-            <div class="bg-white dark:bg-gray-800 shadow-sm rounded-lg">
-                <div class="p-4 overflow-x-auto">
-                    <style>
-                        .skel{position:relative;overflow:hidden;background-color:rgba(229,231,235,var(--tw-bg-opacity,1));border-radius:4px}
-                        .skel::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.5),transparent);animation:skel-shimmer 1.4s infinite}
-                        @keyframes skel-shimmer{100%{transform:translateX(100%)}}
-                        @media (prefers-reduced-motion:reduce){.skel::after{animation:none}}
-                    </style>
-                    @if (session('status') === 'cliente-creado')
-                        <div class="mb-4 p-3 rounded bg-emerald-600 text-white text-sm">
-                            Cliente creado correctamente.
-                        </div>
+        </div>
+
+        {{-- Celular y tablet: tarjetas (con esqueleto mientras carga la búsqueda) --}}
+        <ul class="cc-tarjetas cc-solo-movil" x-show="isLoading" aria-busy="true" x-cloak>
+            @foreach (range(1, 4) as $i)
+                <li class="cc-tarjeta">
+                    <div class="skel h-4 w-40"></div>
+                    <div class="skel h-3 w-28 mt-3"></div>
+                    <div class="skel h-3 w-24 mt-2"></div>
+                    <div class="skel h-9 w-full mt-3"></div>
+                </li>
+            @endforeach
+        </ul>
+        <ul class="cc-tarjetas cc-solo-movil" x-show="!isLoading">
+            @forelse ($clientes as $c)
+                <li class="cc-tarjeta">
+                    <div class="cc-tarjeta-cabeza">
+                        <x-punto-pago :estado="$c->punto_pago" />
+                        <a href="{{ route('contrataciones.clientes.show', $c->id) }}" class="cc-nombre">{{ $c->nombre_cliente }}</a>
+                        <span class="cc-numero">#{{ $c->numero_servicio }}</span>
+                    </div>
+                    <dl class="cc-datos">
+                        <dt>Dirección</dt>
+                        <dd>{{ $c->domicilio ?: '—' }}</dd>
+                        <dt>Teléfono</dt>
+                        <dd>
+                            @if ($tel = $telLlamar($c))
+                                <a href="tel:{{ $tel }}" class="cc-tel">{{ $c->telefono_formateado ?? $c->telefono }}</a>
+                            @else
+                                {{ $c->telefono_formateado ?? '—' }}
+                            @endif
+                        </dd>
+                        <dt>Paquete</dt>
+                        <dd>
+                            {{ !is_null($c->tarifa) ? '$' . number_format((float) $c->tarifa, 2) : '—' }}
+                            @if ($etiquetaTec($c) !== '')
+                                <span class="text-gray-500"> · {{ $etiquetaTec($c) }}</span>
+                            @endif
+                        </dd>
+                        <dt>Estatus</dt>
+                        <dd>{{ optional($c->estatusServicio)->nombre ?? '—' }} · {{ optional($c->estado)->nombre ?? '—' }}</dd>
+                    </dl>
+                    <div class="cc-tarjeta-acciones">
+                        <a href="{{ route('contrataciones.clientes.show', $c->id) }}" class="btn btn-warning btn-sm">Ver</a>
+                        @if (!is_null($c->numero_servicio))
+                            <a href="{{ route('contrataciones.clientes.historial', $c->numero_servicio) }}" class="btn btn-outline-secondary btn-sm">Historial</a>
+                        @endif
+                    </div>
+                </li>
+            @empty
+                <li class="cc-vacio">{{ $hayFiltro ? 'No hay clientes que coincidan con la búsqueda.' : 'No hay clientes registrados.' }}</li>
+            @endforelse
+        </ul>
+
+        {{-- Escritorio: tabla --}}
+        <div class="cc-solo-escritorio bg-white border border-gray-200 rounded-lg overflow-x-auto">
+            <table class="cc-tabla min-w-full divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="text-left">Número</th>
+                        <th class="text-left">Nombre</th>
+                        <th class="text-left">Dirección</th>
+                        <th class="text-left">Teléfono</th>
+                        <th class="text-left">Paquete</th>
+                        <th class="text-left">Estatus</th>
+                        <th class="text-right"><span class="sr-only">Acciones</span></th>
+                    </tr>
+                </thead>
+                <tbody x-show="isLoading" aria-busy="true" class="bg-white divide-y divide-gray-200" x-cloak>
+                    @foreach (range(1, 8) as $i)
+                        <tr>
+                            <td><div class="skel h-4 w-12"></div></td>
+                            <td><div class="skel h-4 w-40"></div></td>
+                            <td><div class="skel h-4 w-28"></div></td>
+                            <td><div class="skel h-4 w-24"></div></td>
+                            <td><div class="skel h-4 w-16"></div></td>
+                            <td><div class="skel h-4 w-28"></div></td>
+                            <td><div class="skel h-7 w-28 ml-auto"></div></td>
+                        </tr>
+                    @endforeach
+                </tbody>
+                <tbody x-show="!isLoading" class="bg-white divide-y divide-gray-200">
+                    @forelse ($clientes as $c)
+                        <tr class="hover:bg-gray-50">
+                            <td class="whitespace-nowrap text-sm text-gray-900 tabular-nums">{{ $c->numero_servicio }}</td>
+                            <td class="text-sm text-gray-900">
+                                <div class="cc-nombre-celda">
+                                    <x-punto-pago :estado="$c->punto_pago" />
+                                    <span>{{ $c->nombre_cliente }}</span>
+                                </div>
+                            </td>
+                            <td class="text-sm text-gray-700">{{ $c->domicilio ?: '—' }}</td>
+                            <td class="whitespace-nowrap text-sm text-gray-700 tabular-nums">{{ $c->telefono_formateado ?? '—' }}</td>
+                            <td class="whitespace-nowrap text-sm text-gray-700">
+                                {{ !is_null($c->tarifa) ? '$' . number_format((float) $c->tarifa, 2) : '—' }}
+                                @if ($etiquetaTec($c) !== '')
+                                    <div class="cc-sub">{{ $etiquetaTec($c) }}</div>
+                                @endif
+                            </td>
+                            <td class="text-sm text-gray-700">
+                                {{ optional($c->estatusServicio)->nombre ?? '—' }}
+                                <div class="cc-sub">{{ optional($c->estado)->nombre ?? '—' }}</div>
+                            </td>
+                            <td class="whitespace-nowrap">
+                                <div class="cc-fila-acciones">
+                                    <a href="{{ route('contrataciones.clientes.show', $c->id) }}" class="btn btn-warning btn-sm">Ver</a>
+                                    @if (!is_null($c->numero_servicio))
+                                        <a href="{{ route('contrataciones.clientes.historial', $c->numero_servicio) }}" class="btn btn-outline-secondary btn-sm">Historial</a>
+                                    @endif
+                                </div>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="7" class="cc-vacio">{{ $hayFiltro ? 'No hay clientes que coincidan con la búsqueda.' : 'No hay clientes registrados.' }}</td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+
+        {{-- Paginación (en celular: Anterior / Siguiente e "Ir a la página") --}}
+        @if ($clientes->hasPages() || ($hayFiltro && $clientes->total() > 0))
+            <div class="mt-6 flex flex-col items-center gap-2">
+                <div class="text-sm text-gray-600">
+                    Mostrando {{ $clientes->firstItem() }} a {{ $clientes->lastItem() }}
+                    @if ($hayFiltro)
+                        de {{ number_format($clientes->total()) }} {{ $clientes->total() === 1 ? 'resultado' : 'resultados' }}
                     @endif
-                    @if (session('status') === 'cliente-actualizado')
-                        <div class="mb-4 p-3 rounded bg-emerald-600 text-white text-sm">
-                            Cliente actualizado correctamente.
-                        </div>
-                    @endif
-                    <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700" style="table-layout:fixed">
-                        <colgroup>
-                            <col style="width:8%">
-                            <col style="width:18%">
-                            <col style="width:18%">
-                            <col style="width:14%">
-                            <col style="width:8%">
-                            <col style="width:8%">
-                            <col style="width:10%">
-                            <col style="width:10%">
-                            <col style="width:6%">
-                        </colgroup>
-                        <thead class="bg-gray-50 dark:bg-gray-700/40">
-                            <tr>
-                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Número de Cliente</th>
-                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Nombre</th>
-                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Dirección</th>
-                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Número Telefónico</th>
-                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Tecnología</th>
-                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Megas</th>
-                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Paquete</th>
-                                <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider w-36 sm:w-40">Estatus</th>
-                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Acciones</th>
-                            </tr>
-                        </thead>
-                        <tbody x-show="isLoading" aria-busy="true" class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700" x-cloak>
-                            @foreach(range(1,8) as $i)
-                            <tr>
-                                <td class="px-4 py-2"><div class="skel h-4 w-12"></div></td>
-                                <td class="px-4 py-2"><div class="skel h-4 w-24"></div></td>
-                                <td class="px-4 py-2"><div class="skel h-4 w-28"></div></td>
-                                <td class="px-4 py-2"><div class="skel h-4 w-24"></div></td>
-                                <td class="px-4 py-2"><div class="skel h-4 w-12"></div></td>
-                                <td class="px-4 py-2"><div class="skel h-4 w-10"></div></td>
-                                <td class="px-4 py-2"><div class="skel h-4 w-16"></div></td>
-                                <td class="px-2 py-2"><div class="skel h-6 w-24"></div></td>
-                                <td class="px-4 py-2 text-center"><div class="skel h-7 w-16 inline-block"></div></td>
-                            </tr>
-                            @endforeach
-                        </tbody>
-                        <tbody x-show="!isLoading" class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-                            @forelse ($clientes as $c)
-                                <tr
-                                    x-on:click="selectRow({{ json_encode([
-                                        'id' => $c->id,
-                                        'numero_servicio' => $c->numero_servicio,
-                                        'nombre_cliente' => $c->nombre_cliente,
-                                        'domicilio' => $c->domicilio,
-                                        'comunidad' => $c->comunidad,
-                                        'telefono' => $c->telefono,
-                                        'uso' => $c->uso,
-                                        'tecnologia' => $c->tecnologia,
-                                        'dispositivo' => $c->dispositivo,
-                                        'megas' => $c->megas,
-                                        'tarifa' => $c->tarifa,
-                                        'fecha_contratacion' => $c->fecha_contratacion,
-                                        'estado_id' => $c->estado_id,
-                                        'estatus_servicio_id' => $c->estatus_servicio_id,
-                                    ], JSON_HEX_APOS | JSON_HEX_QUOT) }})"
-                                    :class="selected === {{ $c->id }} ? 'bg-red-50 dark:bg-gray-700/40' : ''"
-                                    class="cursor-pointer"
-                                >
-                                    <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">{{ $c->numero_servicio }}</td>
-                                    <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 align-middle">
-                                        <span class="inline-flex items-center gap-2 leading-none">
-                                            <span
-                                                class="inline-block w-2 h-2 rounded-full {{ !is_null($c->fecha_contratacion) ? 'bg-emerald-600' : 'bg-gray-300 dark:bg-gray-600' }}"
-                                            ></span>
-                                            <span>{{ $c->nombre_cliente }}</span>
-                                        </span>
-                                    </td>
-                                    <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">{{ $c->domicilio ?? '—' }}</td>
-                                    <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">{{ $c->telefono_formateado ?? '—' }}</td>
-                                    <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">
-                                        @if(!is_null($c->tecnologia))
-                                            {{ strtoupper($c->tecnologia) }}
-                                        @else
-                                            —
-                                        @endif
-                                    </td>
-                                    <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">{{ $c->megas ?? '—' }}</td>
-                                    <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">
-                                        @if(!is_null($c->tarifa))
-                                            ${{ number_format((float) $c->tarifa, 2) }}
-                                        @else
-                                            —
-                                        @endif
-                                    </td>
-                                    <td class="px-2 py-2 whitespace-normal text-sm align-top">
-                                        <div class="flex flex-col leading-tight">
-                                            <span class="text-[10px] font-semibold text-gray-500 dark:text-gray-400 tracking-wide uppercase">ESTATUS</span>
-                                            <span class="mt-0.5 inline-flex items-center px-2 py-0.5 rounded bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200">
-                                                {{ optional($c->estatusServicio)->nombre ?? '—' }}/{{ optional($c->estado)->nombre ?? '—' }}
-                                            </span>
-                                        </div>
-                                    </td>
-                                    <td class="px-4 py-2 whitespace-nowrap text-sm text-center space-x-2">
-                                        <a
-                                            href="{{ route('contrataciones.clientes.show', $c->id) }}"
-                                            class="btn btn-warning btn-sm"
-                                        >
-                                            Ver
-                                        </a>
-                                    </td>
-                                </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="10" class="px-4 py-6 text-center text-sm text-gray-500 dark:text-gray-400">
-                                        No hay clientes registrados.
-                                    </td>
-                                </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
                 </div>
+                {{ $clientes->links('pagination::tailwind') }}
             </div>
+        @endif
         </div>
     </div>
 
@@ -563,4 +617,4 @@
             </div>
         </div>
     </x-modal>
-</x-app-layout>
+</x-app-contrataciones-layout>

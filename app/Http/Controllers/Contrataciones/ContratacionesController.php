@@ -8,15 +8,19 @@ use App\Models\Usuario;
 use Illuminate\Support\Facades\Validator;
 use App\Services\MegasAssigner;
 use App\Models\HistorialUsuario;
+use App\Services\MorosidadService;
 
 class ContratacionesController extends Controller
 {
+    /**
+     * Contrataciones no tiene Dashboard: su inicio es Clientes (igual que Soporte Técnico).
+     */
     public function index()
     {
-        return view('contrataciones.index');
+        return redirect()->route('contrataciones.clientes.index');
     }
 
-    public function clientes(Request $request)
+    public function clientes(Request $request, MorosidadService $morosidadService)
     {
         $q = trim((string) $request->input('q'));
         $tec = strtolower(trim((string) $request->input('tec', '')));
@@ -68,7 +72,17 @@ class ContratacionesController extends Controller
             });
         }
 
-        $clientes = $query->orderBy('numero_servicio', 'asc')->get();
+        // Paginado (como Admin y Soporte): con todos los clientes de golpe la lista pesaba mucho
+        // en celular y el semáforo tendría que calcular el adeudo de miles de clientes.
+        $clientes = $query->orderBy('numero_servicio', 'asc')->paginate(50)->withQueryString();
+
+        // Semáforo junto al nombre, con la regla de Cortes: verde al corriente,
+        // amarillo solo debe el mes en curso, rojo/negro debe meses anteriores.
+        $hoy = now();
+        foreach ($clientes as $c) {
+            $adeudo = $morosidadService->calcularAdeudoUsuario((string) $c->numero_servicio);
+            $c->punto_pago = $morosidadService->puntoPago($c, $adeudo, $hoy->format('Y-m'), $hoy->day);
+        }
 
         // Sugerencias para el campo Dirección al registrar un cliente
         $direcciones = Usuario::sugerenciasDireccion();

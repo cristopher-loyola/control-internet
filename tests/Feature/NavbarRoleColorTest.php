@@ -49,12 +49,24 @@ class NavbarRoleColorTest extends TestCase
         $response->assertSee(config('role_colors.navbar.pagos'), false);
     }
 
-    public function test_contrataciones_navbar_uses_contrataciones_color(): void
+    /**
+     * Contrataciones ya no usa la barra superior de color: tiene su propio menú lateral
+     * (componente app-contrataciones-layout), en Inicio, Clientes y Perfil.
+     */
+    public function test_contrataciones_usa_su_menu_lateral(): void
     {
         $user = User::factory()->create(['role' => 'contrataciones']);
 
-        $response = $this->actingAs($user)->get('/contrataciones');
+        foreach (['/contrataciones/clientes', '/profile'] as $url) {
+            $this->actingAs($user)->get($url)
+                ->assertOk()
+                ->assertSee('id="sidebar-contrataciones"', false)
+                ->assertDontSee(config('role_colors.navbar.contrataciones'), false)
+                ->assertDontSee('>Dashboard<', false);
+        }
 
-        $response->assertSee(config('role_colors.navbar.contrataciones'), false);
+        // Marca la sección activa
+        $this->actingAs($user)->get('/contrataciones/clientes')
+            ->assertSeeInOrder(['aria-current="page"', 'class="cs-item is-active"', 'Clientes'], false);
     }
 }
