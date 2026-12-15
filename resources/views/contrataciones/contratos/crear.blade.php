@@ -134,6 +134,9 @@
         .ch-pagina .ch-firmas td { border: 0; text-align: center; vertical-align: top; font-size: 12px; }
         .ch-pagina .ch-linea { display: inline-block; min-width: 160px; border-bottom: 1px solid #000; }
         .ch-pagina .ch-linea.ch-ancha { min-width: 240px; margin-right: 4px; }
+        .ch-pagina .ch-firma-pagare { display: flex; align-items: flex-end; white-space: nowrap; }
+        .ch-pagina .ch-firma-pagare .ch-raya { flex: 1; min-width: 80px; margin: 0 8px 0 4px; border-bottom: 1px solid #000; }
+        .ch-pagina .ch-firma-pagare .ch-linea { min-width: 0; }
         .ch-pagina .ch-pagare { margin: calc(24px + var(--extra)) 26px 0; padding: calc(8px + var(--extra)) 10px calc(34px + 2 * var(--extra)); border: 1px solid #000; }
         .ch-pagina .ch-pagare, .ch-pagina .ch-leido { font-size: 12px; }
         .ch-pagina .ch-pagare p + p { margin-top: calc(12px + 2 * var(--extra)); }

@@ -266,7 +266,8 @@
                     (Este pagaré no podrá cobrarse de manera autónoma a las establecidas en el presente contrato de adhesión)</p>
                 <p>Nombre: <span class="ch-linea ch-ancha" x-text="nombreCompleto || ' '"></span>ACEPTO: _______________________.</p>
                 <p>Domicilio: <span class="ch-linea" x-text="domicilioPagare"></span></p>
-                <p>Firma: _________________________ Lugar y fecha: <span class="ch-linea">Rayón 517. Col. La central, San Luis de la Paz, Gto. <span x-text="fechaTexto(f.fecha)"></span>.</span></p>
+                {{-- Un solo renglón: la raya de la firma toma lo que deje la fecha --}}
+                <p class="ch-firma-pagare">Firma:<span class="ch-raya"></span>Lugar y fecha:&nbsp;<span class="ch-linea">Rayón 517. Col. La central, San Luis de la Paz, Gto. <span x-text="fechaTexto(f.fecha)"></span>.</span></p>
             </div>
 
             <p class="ch-leido">Leído que fue por las partes el contenido de este Anexo 1 del Contrato y sabedoras de su alcance legal, lo firman por duplicado en la ciudad de San Luis de la Paz, Gto. <span x-text="fechaLeido"></span>, entregándose le una copia del mismo a EL CLIENTE.</p>
