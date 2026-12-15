@@ -34,13 +34,13 @@ $comodato = [
     // Formato del documento: 'comodato' lleva número de contrato, "el SUSCRIPTOR/PROVEEDOR" en mayúsculas y pagaré
     'formato' => 'comodato',
     'paquete' => 'FCS20', // el que aparece elegido; se cambia en el formulario
-    'paquete_nota' => null,
     'reconexion' => '$ 50.00',
     'plazo_forzoso' => '6 MESES',
     'penalidad' => 'PAGO DEL 20% DE LOS MESES RESTANTES AL PLAZO FORZOSO',
     'equipo_entrega' => 'COMODATO',
     'numero_equipos' => 'UNO',
     'compra_venta' => null, // comodato: el equipo se presta, no se vende
+    'costo_instalacion' => null, // fijo: 'costo' de cada tipo
     'dias_instalacion' => 7,
     'profeco_fecha' => '06/10/2022',
     'profeco_numero' => '591-2022',
@@ -97,14 +97,13 @@ return [
             'web_texto' => 'www.controlinternet.com.mx',
             'formato' => 'antena',
             'paquete' => 'IPV12', // el que aparece elegido; se cambia en el formulario
-            'paquete_nota' => '(INCISO l) Nom numeral 5.1.2.1)',
             'reconexion' => '$50.00',
             'plazo_forzoso' => null, // Indefinido y sin Penalidad
             'penalidad' => null,
             'equipo_entrega' => 'COMPRA-VENTA',
             'numero_equipos' => 'Uno',
-            // Precio del equipo en compra-venta (también va como costo de instalación). Se edita en el formulario.
-            'compra_venta' => '1600',
+            'compra_venta' => '$1900.00', // cantidad a pagar por el equipo: siempre la misma
+            'costo_instalacion' => '1600', // valor inicial; se edita en el formulario
             'costo' => null,
             'dias_instalacion' => 10,
             'profeco_fecha' => '31/03/2022',
@@ -117,6 +116,8 @@ return [
         'comodato-20mb-comunidad' => array_merge($comodato, [
             'detalle' => '20 Mb · Comunidad',
             'costo' => '$600.00',
+            // En comunidad la fibra da otros megas de descarga (la cuota, folio y subida son los del paquete)
+            'descarga' => ['FCS20' => 20, 'FCS30' => 30, 'FCS40' => 40, 'FCS50' => 50],
         ]),
 
         'comodato-6-meses' => array_merge($comodato, [

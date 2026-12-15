@@ -51,10 +51,18 @@
 
         /* Vista previa: la hoja mide 8.5in y se escala al ancho disponible */
         #contr-contrato .cn-vista { padding: .75rem; border-radius: .75rem; background: #F3F3F3; overflow: hidden; }
+        /* El panel del layout usa overflow:hidden, que impide que la vista previa se quede fija (sticky) al bajar.
+           clip recorta igual las esquinas sin ese efecto. Solo en esta página. */
+        .cs-panel:has(#contr-contrato) { overflow: clip; }
+        /* Dato en el que se está escribiendo, marcado en la hoja (solo en pantalla, no se imprime) */
+        @media screen {
+            #contr-contrato .ch-foco { outline: 2px solid #f59f00; outline-offset: -2px; }
+            #contr-contrato td.ch-foco { background-color: #fff3bf; }
+        }
 
         @container (min-width: 960px) {
             #contr-contrato .cn-cuerpo { grid-template-columns: 22rem minmax(0, 1fr); align-items: start; }
-            #contr-contrato .cn-vista { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow: auto; }
+            #contr-contrato .cn-vista { position: sticky; top: 1rem; max-height: calc(100vh - 3.5rem); overflow: auto; overscroll-behavior: contain; }
         }
         @media (min-width: 640px) { #contr-contrato { padding: 1.5rem; } }
 
@@ -146,6 +154,8 @@
 
             // Cada hoja llena la carta completa, sin hueco abajo: busca el --extra (px que crecen filas y espacios)
             // con el que el contenido toca el margen inferior. Se mide en la vista previa y otra vez en el marco de impresión.
+            // Campos cuyo dato sale en la hoja con otro nombre (getter); los demás salen como f.<campo>
+            const EN_HOJA = { dom_instalacion: 'domicilioInstalacion', mismo_domicilio: 'domicilioInstalacion', precio: 'precioTexto' };
             const ALTO_HOJA = 1054, MARGEN_ABAJO = 36;
             const rellenarHojas = (raiz) => {
                 raiz.querySelectorAll('.ch-pagina').forEach((hoja) => {
@@ -195,6 +205,59 @@
                     this.$nextTick(rellenar);
                     this.$watch('f', () => this.$nextTick(rellenar));
                     this.$refs.hojas.querySelectorAll('img').forEach((img) => img.complete || img.addEventListener('load', rellenar));
+
+                    // La hoja sigue al formulario: al entrar a un campo (o al bajar de sección) la vista previa
+                    // se mueve a donde ese dato sale en el contrato; el campo con foco se marca en la hoja.
+                    const forma = this.$refs.forma;
+                    const suave = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+                    const claveDe = (el) => (/^f\.(\w+)$/.exec(el?.getAttribute('x-model') || '') || [])[1];
+                    const destinos = (clave) => {
+                        const expr = EN_HOJA[clave] || 'f.' + clave;
+                        // Aparece la expresión y no sigue una letra: f.fecha no es f.fecha_instalacion
+                        const usa = (texto) => {
+                            const i = texto.indexOf(expr);
+                            return i >= 0 && !/\w/.test(texto.charAt(i + expr.length));
+                        };
+                        return [...this.$refs.hojas.querySelectorAll('[x-text], span.caja')]
+                            .filter((el) => usa(el.getAttribute('x-text') || el.getAttribute(':class') || ''))
+                            .map((el) => el.closest('td') || el);
+                    };
+                    const mostrar = (els) => {
+                        const vista = this.$refs.vista;
+                        if (!els.length || vista.scrollHeight <= vista.clientHeight + 1) return; // en una columna no se desplaza sola
+                        const caja = els[0].getBoundingClientRect(), marco = vista.getBoundingClientRect();
+                        vista.scrollTo({ top: Math.max(0, vista.scrollTop + caja.top - marco.top - (vista.clientHeight - caja.height) / 2), behavior: suave });
+                    };
+                    let marcados = [], seccion = null, focoHasta = 0;
+                    forma.addEventListener('focusin', (e) => {
+                        const clave = claveDe(e.target);
+                        if (!clave) return;
+                        marcados.forEach((el) => el.classList.remove('ch-foco'));
+                        marcados = destinos(clave);
+                        marcados.forEach((el) => el.classList.add('ch-foco'));
+                        seccion = e.target.closest('fieldset');
+                        focoHasta = Date.now() + 800; // el navegador desplaza la página al enfocar: no seguir la sección
+                        mostrar(marcados);
+                    });
+                    forma.addEventListener('focusout', () => {
+                        marcados.forEach((el) => el.classList.remove('ch-foco'));
+                        marcados = [];
+                    });
+                    let cuadroScroll = 0;
+                    window.addEventListener('scroll', () => {
+                        cancelAnimationFrame(cuadroScroll);
+                        cuadroScroll = requestAnimationFrame(() => {
+                            if (Date.now() < focoHasta) return;
+                            const secciones = [...forma.querySelectorAll('fieldset')];
+                            const alFinal = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+                            const actual = alFinal ? secciones[secciones.length - 1]
+                                : secciones.filter((s) => s.getBoundingClientRect().top <= window.innerHeight * 0.35).pop() || secciones[0];
+                            if (actual === seccion) return;
+                            seccion = actual;
+                            const clave = claveDe(actual.querySelector('[x-model]'));
+                            if (clave) mostrar(destinos(clave));
+                        });
+                    }, { passive: true });
 
                     // Ctrl+P: se imprime sin el zoom de la vista previa; medir a tamaño real
                     const escalaEl = this.$refs.hojas.parentElement;
@@ -316,7 +379,8 @@
 
         <div class="cn-contenedor">
             <div class="cn-cuerpo">
-                <div class="cn-form">
+                {{-- Los campos van en el mismo orden en que salen en el contrato --}}
+                <div class="cn-form" x-ref="forma">
                     <fieldset>
                         <legend>Suscriptor</legend>
                         <div class="cn-campos">
@@ -361,7 +425,6 @@
                             <div class="cn-campo"><label for="cn-telefono">Teléfono</label><input id="cn-telefono" type="tel" x-model="f.telefono"></div>
                             <div class="cn-campo m"><label for="cn-whatsapp">WhatsApp</label><input id="cn-whatsapp" type="tel" x-model="f.whatsapp"></div>
                             <div class="cn-campo m"><label for="cn-rfc">RFC</label><input id="cn-rfc" type="text" x-model="f.rfc" autocapitalize="characters"></div>
-                            <div class="cn-campo"><label for="cn-correo">Correo electrónico</label><input id="cn-correo" type="email" inputmode="email" autocapitalize="off" spellcheck="false" x-model="f.correo"></div>
                         </div>
                     </fieldset>
 
@@ -406,12 +469,6 @@
                             </div>
                             <div class="cn-campo m"><label for="cn-serie">Número de serie</label><input id="cn-serie" type="text" x-model="f.serie" autocapitalize="characters"></div>
                             <div class="cn-campo m"><label for="cn-equipos">Número de equipos</label><input id="cn-equipos" type="text" x-model="f.equipos"></div>
-                            @if ($contrato['compra_venta'])
-                                {{-- Compra-venta: costo de la instalación (en la hoja también es lo que se paga por el equipo) --}}
-                                <div class="cn-campo m"><label for="cn-precio">Costo de la instalación</label>
-                                    <input id="cn-precio" type="text" inputmode="decimal" x-model="f.precio" autocomplete="off">
-                                </div>
-                            @endif
                         </div>
                     </fieldset>
 
@@ -424,6 +481,20 @@
                             </div>
                             <div class="cn-campo m"><label for="cn-fecha-inst">Fecha</label><input id="cn-fecha-inst" type="date" x-model="f.fecha_instalacion"></div>
                             <div class="cn-campo m"><label for="cn-hora">Hora</label><input id="cn-hora" type="time" x-model="f.hora"></div>
+                            @if ($contrato['costo_instalacion'])
+                                {{-- Costo de la instalación editable (permanencia voluntaria); compra-venta queda fija --}}
+                                <div class="cn-campo m"><label for="cn-precio">Costo de la instalación</label>
+                                    <input id="cn-precio" type="text" inputmode="decimal" x-model="f.precio" autocomplete="off">
+                                </div>
+                            @endif
+                        </div>
+                    </fieldset>
+
+                    {{-- Va en la segunda hoja, por eso al final --}}
+                    <fieldset>
+                        <legend>Envío por correo</legend>
+                        <div class="cn-campos">
+                            <div class="cn-campo"><label for="cn-correo">Correo electrónico</label><input id="cn-correo" type="email" inputmode="email" autocapitalize="off" spellcheck="false" x-model="f.correo"></div>
                         </div>
                     </fieldset>
 

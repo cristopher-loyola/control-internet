@@ -39,21 +39,23 @@ class ContratacionesContratosTest extends TestCase
         $this->actingAs($usuario)
             ->get(route('contrataciones.contratos.crear', 'permanencia-antena'))
             ->assertOk()
-            ->assertSeeInOrder(['(INCISO l) Nom numeral 5.1.2.1)', 'Indefinido y sin Penalidad', 'COMPRA-VENTA', '<span x-text="precioTexto"></span> total por', '<td colspan="3" x-text="precioTexto"></td>', '178-2022'], false)
-            ->assertDontSee('$1900.00')
+            ->assertSeeInOrder(['DESCRIPCIÓN PAQUETE/OFERTA', '<br><span x-text="f.paquete"></span>', 'Indefinido y sin Penalidad', 'COMPRA-VENTA', 'compra-venta:<br>$1900.00 total por', '<td colspan="3" x-text="precioTexto"></td>', '178-2022'], false)
+            ->assertDontSee('INCISO')
             ->assertSee('images/contratos/qr-178-2022.png', false)
             ->assertDontSee('PAGARÉ');
 
         $this->actingAs($usuario)
             ->get(route('contrataciones.contratos.crear', 'comodato-6-meses'))
             ->assertOk()
-            ->assertSeeInOrder(['PLAZO FORZOSO DE:', '6 MESES', 'COMODATO', '$500.00', '591-2022', 'PAGARÉ'])
+            ->assertSeeInOrder(['DESCRIPCIÓN PAQUETE/OFERTA', 'PLAZO FORZOSO DE:', '6 MESES', 'COMODATO', '$500.00', '591-2022', 'PAGARÉ'])
+            ->assertDontSee('INCISO')
             ->assertSee('images/contratos/qr-pagare.png', false);
 
         $this->actingAs($usuario)
             ->get(route('contrataciones.contratos.crear', 'comodato-20mb-comunidad'))
             ->assertOk()
-            ->assertSeeInOrder(['COMODATO', '$600.00', '591-2022', 'PAGARÉ']);
+            ->assertSeeInOrder(['DESCRIPCIÓN PAQUETE/OFERTA', 'COMODATO', '$600.00', '591-2022', 'PAGARÉ'])
+            ->assertDontSee('INCISO');
     }
 
     public function test_el_telefono_de_atencion_es_el_correcto_en_todos(): void
@@ -148,7 +150,7 @@ class ContratacionesContratosTest extends TestCase
                 ->assertSeeInOrder([
                     '<select id="cn-paquete" x-model="f.paquete">',
                     '<optgroup label="Antena">', '<option value="IPV12">IPV12 · 12 Mb · $300 al mes</option>', '<option value="IPV40">',
-                    '<optgroup label="Fibra">', '<option value="FCS20">FCS20 · 30 Mb · $300 al mes</option>', '<option value="FCS50">FCS50 · 100 Mb · $600 al mes</option>',
+                    '<optgroup label="Fibra">', '<option value="FCS20">', '<option value="FCS50">',
                 ], false)
                 // Paquete, folio, megas, cuota y tecnología de la hoja salen del paquete elegido
                 ->assertSee('<span x-text="f.paquete"></span>', false)
@@ -223,6 +225,63 @@ class ContratacionesContratosTest extends TestCase
                 ->assertOk()
                 ->assertDontSee('cn-precio', false)
                 ->assertSee('<td colspan="3">' . $costo . '</td>', false);
+        }
+    }
+
+    public function test_vista_previa_fija_y_sigue_al_formulario(): void
+    {
+        $this->actingAs($this->contrataciones())
+            ->get(route('contrataciones.contratos.crear', 'permanencia-antena'))
+            ->assertOk()
+            // overflow:hidden del panel anula el sticky de la vista previa
+            ->assertSee('.cs-panel:has(#contr-contrato) { overflow: clip; }', false)
+            ->assertSee('position: sticky', false)
+            ->assertSee('<div class="cn-form" x-ref="forma">', false)
+            ->assertSee("forma.addEventListener('focusin'", false)
+            ->assertSee("precio: 'precioTexto'", false);
+    }
+
+    public function test_los_campos_van_en_el_orden_del_contrato(): void
+    {
+        $orden = ['cn-numero', 'cn-nombre', 'cn-paterno', 'cn-materno', 'cn-calle', 'cn-ext', 'cn-int', 'cn-colonia',
+            'cn-municipio', 'cn-estado', 'cn-cp', 'cn-telefono', 'cn-whatsapp', 'cn-rfc', 'cn-paquete',
+            'cn-marca', 'cn-modelo', 'cn-serie', 'cn-equipos', 'cn-dom-inst', 'cn-fecha-inst', 'cn-hora',
+            'cn-precio', 'cn-correo', 'cn-fecha'];
+        $etiquetas = fn (array $ids) => array_map(fn ($id) => '<label for="' . $id . '">', $ids);
+
+        $this->actingAs($this->contrataciones())
+            ->get(route('contrataciones.contratos.crear', 'permanencia-antena'))
+            ->assertOk()
+            ->assertSeeInOrder($etiquetas($orden), false)
+            // costo de la instalación en Instalación; correo (segunda hoja) al final, antes de la firma
+            ->assertSeeInOrder(['<legend>Instalación</legend>', 'Costo de la instalación', '<legend>Envío por correo</legend>', 'Correo electrónico', '<legend>Firma</legend>'], false);
+
+        $this->actingAs($this->contrataciones())
+            ->get(route('contrataciones.contratos.crear', 'comodato-6-meses'))
+            ->assertOk()
+            ->assertSeeInOrder($etiquetas(array_diff($orden, ['cn-precio'])), false);
+    }
+
+    public function test_en_comunidad_la_fibra_es_de_20_30_40_y_50_megas(): void
+    {
+        $usuario = $this->contrataciones();
+        $megas = fn (array $c) => array_map(fn ($p) => $p['descarga'], array_filter($c['paquetes'], fn ($p) => $p['red'] === 'fibra'));
+
+        $this->actingAs($usuario)
+            ->get(route('contrataciones.contratos.crear', 'comodato-20mb-comunidad'))
+            ->assertOk()
+            ->assertSee('FCS20 · 20 Mb · $300 al mes')
+            ->assertSee('FCS50 · 50 Mb · $600 al mes')
+            ->assertViewHas('catalogo', fn (array $c) => $megas($c) === ['FCS20' => 20, 'FCS30' => 30, 'FCS40' => 40, 'FCS50' => 50]
+                && $c['paquetes']['FCS20']['subida'] === 5 && $c['paquetes']['FCS20']['folio'] === '665110');
+
+        // Los demás contratos siguen con los megas de la página
+        foreach (['comodato-6-meses', 'permanencia-antena'] as $tipo) {
+            $this->actingAs($usuario)
+                ->get(route('contrataciones.contratos.crear', $tipo))
+                ->assertOk()
+                ->assertSee('FCS20 · 30 Mb · $300 al mes')
+                ->assertViewHas('catalogo', fn (array $c) => $megas($c) === ['FCS20' => 30, 'FCS30' => 50, 'FCS40' => 70, 'FCS50' => 100]);
         }
     }
 

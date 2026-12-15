@@ -74,7 +74,6 @@
                 <tr><td colspan="5" class="banda">SERVICIO DE INTERNET FIJO</td></tr>
                 <tr>
                     <td class="b {{ $comodato ? '' : 'c' }}">DESCRIPCIÓN PAQUETE/OFERTA
-                        @if ($contrato['paquete_nota'])<br>{{ $contrato['paquete_nota'] }}@endif
                         <br><span x-text="f.paquete"></span></td>
                     <td colspan="2" class="b"><div class="c">TARIFA</div>FOLIO IFT:<br><span x-text="paquete.folio"></span></td>
                     <td class="b c">FECHA DE PAGO<br>Modalidad<br>{{ $comodato ? 'Mensualidades' : 'mensualidades' }} fijas<br>POR ADELANTADO</td>
@@ -121,7 +120,7 @@
                             <tr><td class="b c">Número de Serie:</td><td x-text="f.serie"></td></tr>
                             <tr><td class="b c">Número de Equipos:</td><td x-text="f.equipos"></td></tr>
                             @if ($contrato['compra_venta'])
-                                <tr><td colspan="2" class="b">Cantidad a pagar por equipo en caso de compra-venta:<br><span x-text="precioTexto"></span> total por <span class="caja"></span>mes <span class="caja"></span>pago único</td></tr>
+                                <tr><td colspan="2" class="b">Cantidad a pagar por equipo en caso de compra-venta:<br>{{ $contrato['compra_venta'] }} total por <span class="caja"></span>mes <span class="caja"></span>pago único</td></tr>
                             @else
                                 <tr><td class="b c">Garantía de cumplimiento de obligación:</td><td>Pagaré para garantizar la devolución del equipo entregado en comodato.</td></tr>
                             @endif
@@ -136,7 +135,7 @@
                             <tr><td colspan="4" class="b c">INSTALACIÓN DEL EQUIPO</td></tr>
                             <tr><td colspan="2" class="b c">Domicilio Instalación:</td><td colspan="2" x-text="domicilioInstalacion"></td></tr>
                             <tr><td class="b">Fecha:</td><td x-text="fechaTexto(f.fecha_instalacion)"></td><td class="b">Hora:</td><td x-text="f.hora"></td></tr>
-                            @if ($contrato['compra_venta'])
+                            @if ($contrato['costo_instalacion'])
                                 <tr><td class="b">Costo</td><td colspan="3" x-text="precioTexto"></td></tr>
                             @else
                                 <tr><td class="b">Costo</td><td colspan="3">{{ $contrato['costo'] }}</td></tr>
