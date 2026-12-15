@@ -335,7 +335,8 @@ class ContratacionesController extends Controller
             'estatus_servicio_id' => $request->estatus_servicio_id ?? null,
         ]);
 
-        return redirect()->route('contrataciones.clientes.index')->with('status', 'cliente-actualizado');
+        // Se edita desde la lista: volver a la misma página y búsqueda (no a la página 1)
+        return redirect()->back(fallback: route('contrataciones.clientes.index'))->with('status', 'cliente-actualizado');
     }
     public function destroy(int $id)
     {

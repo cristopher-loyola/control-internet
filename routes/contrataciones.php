@@ -1,9 +1,11 @@
 <?php
 
 use App\Http\Controllers\Contrataciones\ContratacionesController;
+use App\Http\Middleware\UsarEspanol;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth', 'role:contrataciones'])
+// UsarEspanol: textos del framework (paginación) en español solo en este perfil
+Route::middleware(['auth', 'role:contrataciones', UsarEspanol::class])
     ->prefix('contrataciones')
     ->name('contrataciones.')
     ->group(function () {

@@ -62,8 +62,18 @@ class NavbarRoleColorTest extends TestCase
                 ->assertOk()
                 ->assertSee('id="sidebar-contrataciones"', false)
                 ->assertDontSee(config('role_colors.navbar.contrataciones'), false)
-                ->assertDontSee('>Dashboard<', false);
+                ->assertDontSee('>Dashboard<', false)
+                // Botón para plegar / desplegar el menú
+                ->assertSee('aria-controls="sidebar-contrataciones"', false)
+                ->assertSee('Ocultar menú');
         }
+
+        // Perfil con su propio acomodo para celular (solo Contrataciones)
+        $this->actingAs($user)->get('/profile')
+            ->assertSee('id="contr-perfil"', false);
+        $this->actingAs(User::factory()->create(['role' => 'admin']))->get('/profile')
+            ->assertOk()
+            ->assertDontSee('id="contr-perfil"', false);
 
         // Marca la sección activa
         $this->actingAs($user)->get('/contrataciones/clientes')

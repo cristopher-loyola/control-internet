@@ -11,24 +11,43 @@
         editMegasReadonly: false,
         isNuevoCliente: true,
         isLoading: false,
-        form: { id: null, numero_servicio: '', nombre_cliente: '', domicilio: '', comunidad: '', telefono: '', uso: '', megas: '', tecnologia: '', dispositivo: '', tarifa: '', estado_id: '', estatus_servicio_id: '' },
+        {{-- Si al guardar hubo errores, el formulario se vuelve a abrir con lo que se había capturado --}}
+        form: @js(array_merge(
+            $formVacio = ['id' => null, 'numero_servicio' => '', 'nombre_cliente' => '', 'domicilio' => '', 'comunidad' => '', 'telefono' => '', 'uso' => '', 'megas' => '', 'tecnologia' => '', 'dispositivo' => '', 'tarifa' => '', 'estado_id' => '', 'estatus_servicio_id' => ''],
+            $errors->clienteEdit->isNotEmpty() ? array_map(fn ($v) => (string) $v, array_intersect_key(old(), $formVacio)) : []
+        )),
         selectRow(row) {
+            // Todo como texto y en el formato de las opciones de los select ('1', '300.00', 'ina'):
+            // Alpine solo marca la opción si el valor es idéntico; si no, el select queda vacío y se guardaría vacío.
+            const texto = (v) => (v === null || v === undefined || ['-', '—'].includes(String(v).trim())) ? '' : String(v).trim();
+            const tarifa = texto(row.tarifa);
             this.selected = row.id;
             this.form = {
                 id: row.id ?? null,
-                numero_servicio: row.numero_servicio ?? '',
-                nombre_cliente: row.nombre_cliente ?? '',
-                domicilio: row.domicilio ?? '',
-                comunidad: row.comunidad ?? '',
-                telefono: row.telefono ?? '',
-                uso: row.uso ?? '',
-                megas: row.megas ?? '',
-                tecnologia: row.tecnologia ?? '',
-                dispositivo: row.dispositivo ?? '',
-                tarifa: row.tarifa ?? '',
-                estado_id: row.estado_id ?? '',
-                estatus_servicio_id: row.estatus_servicio_id ?? '',
+                numero_servicio: texto(row.numero_servicio),
+                nombre_cliente: texto(row.nombre_cliente),
+                domicilio: texto(row.domicilio),
+                comunidad: texto(row.comunidad),
+                telefono: texto(row.telefono),
+                uso: texto(row.uso).toLowerCase(),
+                megas: texto(row.megas),
+                tecnologia: texto(row.tecnologia).toLowerCase(),
+                dispositivo: texto(row.dispositivo).toLowerCase(),
+                tarifa: tarifa !== '' && !isNaN(tarifa) ? Number(tarifa).toFixed(2) : '',
+                estado_id: texto(row.estado_id),
+                estatus_servicio_id: texto(row.estatus_servicio_id),
             };
+            // Mostrar desde el inicio los megas que el servidor guardará (MegasAssigner), no los viejos
+            this.updateMegasEdit();
+        },
+        editar(row) {
+            this.selectRow(row);
+            this.$dispatch('open-modal', 'contrataciones-clientes-edit');
+        },
+        // Mismo criterio que en la ficha: Pagado / Pendiente de pago = Activado; Suspendido / Cancelado = Desactivado
+        updateEstado() {
+            if (['1', '4'].includes(this.form.estatus_servicio_id)) this.form.estado_id = '1';
+            else if (['2', '3'].includes(this.form.estatus_servicio_id)) this.form.estado_id = '2';
         },
         assignMegas(costo, tecnologia) {
             let c = costo;
@@ -41,9 +60,10 @@
             
             if (!validC.includes(c) || !validT.includes(t)) return null;
             
+            // Igual que App\Services\MegasAssigner (el servidor los vuelve a calcular al guardar)
             const matrix = {
                 300: { FOD: 30, FOI: 20, INA: 10 },
-                400: { FOD: 30, FOI: 20, INA: 12 },
+                400: { FOD: 50, FOI: 30, INA: 20 },
                 500: { FOD: 70, FOI: 40, INA: 30 },
                 600: { FOD: 100, FOI: 50, INA: 40 },
             };
@@ -79,22 +99,29 @@
             #contr-clientes .cc-buscar { display: grid; grid-template-columns: 1fr auto auto; gap: .5rem; margin: 0; }
             #contr-clientes .cc-buscar .cc-q { grid-column: 1 / -1; }
             #contr-clientes .cc-campo { width: 100%; min-height: 2.5rem; border-radius: .5rem; border-color: #d1d5db; }
-            #contr-clientes .cc-acciones { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+            #contr-clientes .cc-acciones { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
             #contr-clientes .cc-acciones .btn, #contr-clientes .cc-buscar .btn { min-height: 2.5rem; white-space: nowrap; }
             #contr-clientes .cc-aviso { margin-bottom: 1rem; padding: .625rem .875rem; border-radius: .5rem; background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; font-size: .875rem; }
 
-            /* Tarjetas */
-            #contr-clientes .cc-tarjetas { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: 1fr; gap: .75rem; }
-            #contr-clientes .cc-tarjeta { padding: .875rem 1rem; border: 1px solid #E6E6E6; border-radius: .75rem; background: #fff; }
-            #contr-clientes .cc-tarjeta-cabeza { display: flex; align-items: flex-start; gap: .5rem; }
-            #contr-clientes .cc-tarjeta-cabeza .punto-pago { margin-top: .4375rem; }
-            #contr-clientes .cc-nombre { flex: 1; min-width: 0; color: #151615; font-weight: 600; font-size: .9375rem; line-height: 1.35; text-decoration: none; }
-            #contr-clientes .cc-numero { flex-shrink: 0; color: #6b7280; font-size: .8125rem; font-variant-numeric: tabular-nums; }
-            #contr-clientes .cc-datos { display: grid; grid-template-columns: 4.75rem 1fr; gap: .25rem .75rem; margin: .625rem 0 0; font-size: .8125rem; }
-            #contr-clientes .cc-datos dt { margin: 0; color: #6b7280; font-weight: 400; }
-            #contr-clientes .cc-datos dd { margin: 0; color: #151615; min-width: 0; overflow-wrap: anywhere; }
-            #contr-clientes .cc-tarjeta-acciones { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-top: .75rem; }
-            #contr-clientes .cc-tarjeta-acciones .btn { min-height: 2.5rem; display: inline-flex; align-items: center; justify-content: center; }
+            /* Tarjetas compactas: 3 renglones sin etiquetas; tocar la tarjeta (botón estirado sobre
+               toda la tarjeta) abre Editar. El teléfono va encima del botón para poder llamar. El pago lo dice el semáforo. */
+            #contr-clientes .cc-tarjetas { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+            #contr-clientes .cc-tarjeta { position: relative; display: flex; align-items: center; gap: .5rem; padding: .625rem .875rem;
+                                          border: 1px solid #E6E6E6; border-radius: .625rem; background: #fff; transition: background-color .15s; }
+            #contr-clientes .cc-tarjeta:hover { background: #fafafa; }
+            #contr-clientes .cc-tarjeta-texto { flex: 1; min-width: 0; }
+            #contr-clientes .cc-tarjeta-cabeza { display: flex; align-items: center; gap: .5rem; }
+            #contr-clientes .cc-nombre { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+                                         padding: 0; border: 0; background: none; text-align: left; cursor: pointer;
+                                         color: #151615; font-weight: 600; font-size: .875rem; line-height: 1.3; text-decoration: none; }
+            #contr-clientes .cc-nombre::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+            #contr-clientes .cc-nombre:focus-visible { outline: none; }
+            #contr-clientes .cc-nombre:focus-visible::after { outline: 2px solid #151615; outline-offset: -2px; }
+            #contr-clientes .cc-numero { flex-shrink: 0; color: #6b7280; font-size: .75rem; font-variant-numeric: tabular-nums; }
+            #contr-clientes .cc-linea { margin-top: .125rem; padding-left: 1rem; font-size: .75rem; line-height: 1.4; color: #6b7280;
+                                        overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            #contr-clientes .cc-alerta { color: #b91c1c !important; }
+            #contr-clientes .cc-encima { position: relative; z-index: 1; }
             #contr-clientes .cc-tel { color: inherit; text-decoration: underline !important; text-decoration-color: #d1d5db !important; text-underline-offset: 2px; }
             #contr-clientes .cc-vacio { padding: 2rem 1rem; text-align: center; color: #6b7280; font-size: .875rem; }
 
@@ -104,6 +131,10 @@
             #contr-clientes .cc-nombre-celda { display: flex; align-items: center; gap: .5rem; max-width: 16rem; }
             #contr-clientes .cc-sub { margin-top: .125rem; font-size: .75rem; color: #6b7280; }
             #contr-clientes .cc-fila-acciones { display: flex; gap: .375rem; justify-content: flex-end; }
+            #contr-clientes .cc-editar { display: inline-flex; align-items: center; min-height: 2rem; padding: 0 .75rem; border: 1px solid transparent;
+                                         border-radius: .5rem; background: #198754; color: #fff; font-size: .8125rem; font-weight: 500; }
+            #contr-clientes .cc-editar:hover { background: #157347; }
+            #contr-clientes .cc-editar:focus-visible { outline: 2px solid #198754; outline-offset: 2px; }
 
             .skel{position:relative;overflow:hidden;background-color:rgba(229,231,235,var(--tw-bg-opacity,1));border-radius:4px}
             .skel::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.5),transparent);animation:skel-shimmer 1.4s infinite}
@@ -121,7 +152,7 @@
                 #contr-clientes .cc-acciones { display: flex; justify-content: flex-end; }
             }
             @container (min-width: 680px) {
-                #contr-clientes .cc-tarjetas { grid-template-columns: 1fr 1fr; }
+                #contr-clientes .cc-tarjetas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
             }
             @container (min-width: 880px) {
                 #contr-clientes .cc-solo-movil { display: none !important; }
@@ -135,10 +166,12 @@
 
         @php
             $hayFiltro = request()->filled('q') || request()->filled('tec');
-            $etiquetaTec = fn ($c) => collect([
-                $c->tecnologia ? strtoupper($c->tecnologia) : null,
-                $c->megas ? $c->megas . ' Mb' : null,
-            ])->filter()->implode(' · ');
+            // Pago: lo dice el semáforo. Estado: solo se avisa si el servicio no está activado (p. ej. Desactivado).
+            $estadoAviso = function ($c) {
+                $nombre = optional($c->estado)->nombre;
+                return $nombre && strcasecmp($nombre, 'Activado') !== 0 ? $nombre : null;
+            };
+            $datosEdicion = fn ($c) => $c->only(['id', 'numero_servicio', 'nombre_cliente', 'domicilio', 'comunidad', 'telefono', 'uso', 'tecnologia', 'dispositivo', 'megas', 'tarifa', 'estado_id', 'estatus_servicio_id']);
             $telLlamar = function ($c) {
                 $digitos = preg_replace('/[^\d+]/', '', (string) $c->telefono);
                 return strlen(ltrim($digitos, '+')) >= 10 ? $digitos : null;
@@ -175,11 +208,6 @@
                         x-on:click.prevent="$dispatch('open-modal', 'contrataciones-clientes-add-confirm')">
                     Añadir
                 </button>
-                <button type="button" class="btn btn-secondary"
-                        x-on:click.prevent="$dispatch('open-modal', 'contrataciones-clientes-historial-buscar')"
-                        title="Buscar historial por número o nombre">
-                    Buscar historial
-                </button>
             </div>
         </div>
 
@@ -187,46 +215,41 @@
         <ul class="cc-tarjetas cc-solo-movil" x-show="isLoading" aria-busy="true" x-cloak>
             @foreach (range(1, 4) as $i)
                 <li class="cc-tarjeta">
-                    <div class="skel h-4 w-40"></div>
-                    <div class="skel h-3 w-28 mt-3"></div>
-                    <div class="skel h-3 w-24 mt-2"></div>
-                    <div class="skel h-9 w-full mt-3"></div>
+                    <div class="cc-tarjeta-texto">
+                        <div class="skel h-4 w-40"></div>
+                        <div class="skel h-3 w-28 mt-2"></div>
+                        <div class="skel h-3 w-24 mt-2"></div>
+                    </div>
                 </li>
             @endforeach
         </ul>
         <ul class="cc-tarjetas cc-solo-movil" x-show="!isLoading">
             @forelse ($clientes as $c)
+                @php
+                    $aviso = $estadoAviso($c);
+                    $paqueteTexto = !is_null($c->tarifa) ? '$' . number_format((float) $c->tarifa, 0) : '';
+                @endphp
                 <li class="cc-tarjeta">
-                    <div class="cc-tarjeta-cabeza">
-                        <x-punto-pago :estado="$c->punto_pago" />
-                        <a href="{{ route('contrataciones.clientes.show', $c->id) }}" class="cc-nombre">{{ $c->nombre_cliente }}</a>
-                        <span class="cc-numero">#{{ $c->numero_servicio }}</span>
-                    </div>
-                    <dl class="cc-datos">
-                        <dt>Dirección</dt>
-                        <dd>{{ $c->domicilio ?: '—' }}</dd>
-                        <dt>Teléfono</dt>
-                        <dd>
+                    <div class="cc-tarjeta-texto">
+                        <div class="cc-tarjeta-cabeza">
+                            <x-punto-pago :estado="$c->punto_pago" />
+                            <button type="button" class="cc-nombre" x-on:click="editar(@js($datosEdicion($c)))"
+                                    aria-label="Editar a {{ $c->nombre_cliente }}">{{ $c->nombre_cliente }}</button>
+                            <span class="cc-numero">#{{ $c->numero_servicio }}</span>
+                        </div>
+                        {{-- Teléfono primero: si la dirección es larga, se recorta ella y no el teléfono --}}
+                        <div class="cc-linea">
                             @if ($tel = $telLlamar($c))
-                                <a href="tel:{{ $tel }}" class="cc-tel">{{ $c->telefono_formateado ?? $c->telefono }}</a>
-                            @else
-                                {{ $c->telefono_formateado ?? '—' }}
+                                <a href="tel:{{ $tel }}" class="cc-tel cc-encima">{{ $c->telefono_formateado ?? $c->telefono }}</a> ·
+                            @elseif ($c->telefono_formateado)
+                                {{ $c->telefono_formateado }} ·
                             @endif
-                        </dd>
-                        <dt>Paquete</dt>
-                        <dd>
-                            {{ !is_null($c->tarifa) ? '$' . number_format((float) $c->tarifa, 2) : '—' }}
-                            @if ($etiquetaTec($c) !== '')
-                                <span class="text-gray-500"> · {{ $etiquetaTec($c) }}</span>
-                            @endif
-                        </dd>
-                        <dt>Estatus</dt>
-                        <dd>{{ optional($c->estatusServicio)->nombre ?? '—' }} · {{ optional($c->estado)->nombre ?? '—' }}</dd>
-                    </dl>
-                    <div class="cc-tarjeta-acciones">
-                        <a href="{{ route('contrataciones.clientes.show', $c->id) }}" class="btn btn-warning btn-sm">Ver</a>
-                        @if (!is_null($c->numero_servicio))
-                            <a href="{{ route('contrataciones.clientes.historial', $c->numero_servicio) }}" class="btn btn-outline-secondary btn-sm">Historial</a>
+                            {{ $c->domicilio ?: 'Sin dirección' }}
+                        </div>
+                        @if ($paqueteTexto !== '' || $aviso)
+                            <div class="cc-linea">
+                                {{ $paqueteTexto }}@if ($aviso){{ $paqueteTexto !== '' ? ' · ' : '' }}<span class="cc-alerta">{{ $aviso }}</span>@endif
+                            </div>
                         @endif
                     </div>
                 </li>
@@ -245,7 +268,6 @@
                         <th class="text-left">Dirección</th>
                         <th class="text-left">Teléfono</th>
                         <th class="text-left">Paquete</th>
-                        <th class="text-left">Estatus</th>
                         <th class="text-right"><span class="sr-only">Acciones</span></th>
                     </tr>
                 </thead>
@@ -257,8 +279,7 @@
                             <td><div class="skel h-4 w-28"></div></td>
                             <td><div class="skel h-4 w-24"></div></td>
                             <td><div class="skel h-4 w-16"></div></td>
-                            <td><div class="skel h-4 w-28"></div></td>
-                            <td><div class="skel h-7 w-28 ml-auto"></div></td>
+                            <td><div class="skel h-7 w-12 ml-auto"></div></td>
                         </tr>
                     @endforeach
                 </tbody>
@@ -276,26 +297,20 @@
                             <td class="whitespace-nowrap text-sm text-gray-700 tabular-nums">{{ $c->telefono_formateado ?? '—' }}</td>
                             <td class="whitespace-nowrap text-sm text-gray-700">
                                 {{ !is_null($c->tarifa) ? '$' . number_format((float) $c->tarifa, 2) : '—' }}
-                                @if ($etiquetaTec($c) !== '')
-                                    <div class="cc-sub">{{ $etiquetaTec($c) }}</div>
+                                @if ($aviso = $estadoAviso($c))
+                                    <div class="cc-sub cc-alerta">{{ $aviso }}</div>
                                 @endif
-                            </td>
-                            <td class="text-sm text-gray-700">
-                                {{ optional($c->estatusServicio)->nombre ?? '—' }}
-                                <div class="cc-sub">{{ optional($c->estado)->nombre ?? '—' }}</div>
                             </td>
                             <td class="whitespace-nowrap">
                                 <div class="cc-fila-acciones">
-                                    <a href="{{ route('contrataciones.clientes.show', $c->id) }}" class="btn btn-warning btn-sm">Ver</a>
-                                    @if (!is_null($c->numero_servicio))
-                                        <a href="{{ route('contrataciones.clientes.historial', $c->numero_servicio) }}" class="btn btn-outline-secondary btn-sm">Historial</a>
-                                    @endif
+                                    <button type="button" class="cc-editar" x-on:click="editar(@js($datosEdicion($c)))"
+                                            aria-label="Editar a {{ $c->nombre_cliente }}">Editar</button>
                                 </div>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="cc-vacio">{{ $hayFiltro ? 'No hay clientes que coincidan con la búsqueda.' : 'No hay clientes registrados.' }}</td>
+                            <td colspan="6" class="cc-vacio">{{ $hayFiltro ? 'No hay clientes que coincidan con la búsqueda.' : 'No hay clientes registrados.' }}</td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -315,27 +330,9 @@
             </div>
         @endif
         </div>
-    </div>
 
-    <x-modal name="contrataciones-clientes-historial-buscar" maxWidth="sm" focusable>
-        <form method="GET" action="{{ route('contrataciones.clientes.historial.buscar') }}" class="p-6">
-            <h3 class="text-lg font-medium text-gray-900 dark:text-gray-100 mb-2">Buscar historial</h3>
-            <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">Ingresa el número de cliente o el nombre.</p>
-            <div>
-                <x-input-label for="historial_q" value="Número o nombre" />
-                <x-text-input id="historial_q" name="q" type="text" class="mt-1 block w-full" placeholder="Ej. 122 o Pedro" required />
-            </div>
-            <div class="mt-6 flex justify-end">
-                <x-secondary-button x-on:click="$dispatch('close')">
-                    Cancelar
-                </x-secondary-button>
-                <button type="submit" class="ms-3 btn btn-primary">
-                    Buscar
-                </button>
-            </div>
-        </form>
-    </x-modal>
-
+    {{-- Los modales de editar van dentro de #contr-clientes (comparten form/selectRow de Alpine),
+         pero fuera de .cc-contenedor: su container-type rompería el position: fixed del modal --}}
     <x-modal name="contrataciones-clientes-edit" :show="$errors->clienteEdit->isNotEmpty()" maxWidth="lg" focusable>
         <form id="contrataciones-clientes-edit-form" method="POST" action="{{ route('contrataciones.clientes.edit') }}" class="p-6">
             @csrf
@@ -425,7 +422,7 @@
                 </div>
                 <div>
                     <x-input-label for="edit_estatus_servicio" value="Estatus de servicio" />
-                    <select id="edit_estatus_servicio" name="estatus_servicio_id" class="form-select mt-1 w-full" x-model="form.estatus_servicio_id">
+                    <select id="edit_estatus_servicio" name="estatus_servicio_id" class="form-select mt-1 w-full" x-model="form.estatus_servicio_id" x-on:change="updateEstado()">
                         <option value="">Selecciona una opción</option>
                         <option value="1">Pagado</option>
                         <option value="2">Suspendido</option>
@@ -457,6 +454,7 @@
             </div>
         </div>
     </x-modal>
+    </div>
     <x-modal name="contrataciones-clientes-add" :show="$errors->clienteCreate->isNotEmpty()" maxWidth="lg" focusable>
         <form
             method="POST"

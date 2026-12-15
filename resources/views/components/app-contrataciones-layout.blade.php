@@ -15,6 +15,10 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
         {{-- Las vistas de Contrataciones usan botones y utilidades de Bootstrap --}}
         <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+        {{-- Menú plegado o no: se recuerda en este navegador y se aplica antes de pintar la página --}}
+        <script>
+            try { if (localStorage.getItem('cs-menu-colapsado') === '1') document.documentElement.classList.add('cs-colapsado'); } catch (e) {}
+        </script>
         <script src="//cdn.jsdelivr.net/npm/sweetalert2@11"></script>
         <style>
             [x-cloak]{display:none!important}
@@ -72,6 +76,23 @@
                 .cs-marca .cs-cerrar { display: none; }
                 .cs-panel { min-height: calc(100vh - 1rem); margin: .5rem .5rem .5rem 0; border: 1px solid var(--cs-gris); border-radius: 1rem; overflow: hidden; }
             }
+
+            /* ===== Menú plegable (escritorio) =====
+               Plegado queda una barra de 4rem solo con íconos; los íconos no se mueven y los textos se
+               desvanecen mientras el ancho cambia. La clase va en <html> (la pone un script en <head>)
+               para que al cargar la página no se vea el menú abrirse y cerrarse. */
+            .cs-sb { transition: transform .2s ease-out, visibility .2s, width .22s cubic-bezier(.2, 0, 0, 1); }
+            .cs-marca, .cs-item { overflow: hidden; }
+            .cs-nav { overflow-x: hidden; }
+            .cs-item span, .cs-marca-texto { transition: opacity .15s ease; }
+            .cs-alternar { display: none; }
+            .cs-alternar svg { transition: transform .22s cubic-bezier(.2, 0, 0, 1); }
+            @media (min-width: 768px) {
+                .cs-alternar { display: flex; }
+                html.cs-colapsado .cs-sb { width: 4rem; }
+                html.cs-colapsado .cs-item span, html.cs-colapsado .cs-marca-texto { opacity: 0; pointer-events: none; }
+                html.cs-colapsado .cs-alternar svg { transform: scaleX(-1); }
+            }
             @media (prefers-reduced-motion: reduce) { .cs-sb, .cs-sb * { transition: none !important; } }
         </style>
     </head>
@@ -87,9 +108,18 @@
         ];
         $iconoPerfil = 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z';
         $iconoSalir = 'M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1';
+        $iconoPlegar = 'M11 19l-7-7 7-7m8 14l-7-7 7-7';
     @endphp
     <body class="cs cs-body font-sans antialiased"
-          x-data="{ sidebarOpen: false }"
+          x-data="{
+              sidebarOpen: false,
+              colapsado: document.documentElement.classList.contains('cs-colapsado'),
+              alternarMenu() {
+                  this.colapsado = !this.colapsado;
+                  document.documentElement.classList.toggle('cs-colapsado', this.colapsado);
+                  try { localStorage.setItem('cs-menu-colapsado', this.colapsado ? '1' : '0'); } catch (e) {}
+              }
+          }"
           x-on:keydown.escape.window="sidebarOpen = false">
 
         {{-- Barra superior: solo celular --}}
@@ -136,6 +166,7 @@
                         @php $activo = request()->routeIs($item['activo']); @endphp
                         <a href="{{ route($item['ruta']) }}"
                            @if ($activo) aria-current="page" @endif
+                           x-bind:title="colapsado ? @js($item['texto']) : null"
                            class="cs-item {{ $activo ? 'is-active' : '' }}">
                             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="{{ $item['icono'] }}"/>
@@ -146,8 +177,18 @@
                 </nav>
 
                 <div class="cs-pie">
+                    {{-- Plegar / desplegar el menú (solo escritorio; en celular el menú es un cajón) --}}
+                    <button type="button" class="cs-item cs-alternar" x-on:click="alternarMenu()"
+                            x-bind:aria-expanded="(!colapsado).toString()" aria-controls="sidebar-contrataciones"
+                            x-bind:title="colapsado ? 'Mostrar menú' : null">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="{{ $iconoPlegar }}"/>
+                        </svg>
+                        <span x-text="colapsado ? 'Mostrar menú' : 'Ocultar menú'">Ocultar menú</span>
+                    </button>
                     @php $enPerfil = request()->routeIs('profile.*'); @endphp
                     <a href="{{ route('profile.edit') }}" @if ($enPerfil) aria-current="page" @endif
+                       x-bind:title="colapsado ? 'Perfil' : null"
                        class="cs-item {{ $enPerfil ? 'is-active' : '' }}">
                         <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="{{ $iconoPerfil }}"/>
@@ -156,7 +197,7 @@
                     </a>
                     <form method="POST" action="{{ route('logout') }}" class="m-0">
                         @csrf
-                        <button type="submit" class="cs-item">
+                        <button type="submit" class="cs-item" x-bind:title="colapsado ? 'Cerrar sesión' : null">
                             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="{{ $iconoSalir }}"/>
                             </svg>

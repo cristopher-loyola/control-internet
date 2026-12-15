@@ -14,6 +14,61 @@
         </h2>
     </x-slot>
 
+    @if ($role === 'contrataciones')
+        {{-- Contrataciones: tarjetas con borde fino, campos y botones grandes para usarse desde el celular.
+             Medidas en CSS propio: Bootstrap pisa p-*, px-* y los márgenes de p/h2. Los demás roles no cambian. --}}
+        <style>
+            #contr-perfil { padding: 1rem; display: grid; gap: 1rem; max-width: 40rem; color: #151615; }
+            #contr-perfil .cp-tarjeta { padding: 1rem; border: 1px solid #E6E6E6; border-radius: .75rem; background: #fff; }
+            #contr-perfil .cp-tarjeta > section > header h2 { margin: 0; font-size: 1rem; font-weight: 600; color: #151615; }
+            #contr-perfil .cp-tarjeta > section > header p { margin: .25rem 0 0; font-size: .8125rem; line-height: 1.45; color: #6b7280; }
+            #contr-perfil .cp-tarjeta > section > form { margin-top: 1rem; }
+            #contr-perfil .cp-tarjeta > section > form > :not([hidden]) ~ :not([hidden]) { margin-top: 1rem; }
+            #contr-perfil label { margin-bottom: .25rem; font-size: .8125rem; color: #374151; }
+            #contr-perfil input[type=text], #contr-perfil input[type=email], #contr-perfil input[type=password] {
+                width: 100%; min-height: 2.75rem; margin-top: 0; border-radius: .5rem; border-color: #d1d5db; box-shadow: none; }
+            #contr-perfil input:focus { border-color: #151615; box-shadow: 0 0 0 1px #151615; }
+            /* Botón Guardar: a todo lo ancho en celular, sin mayúsculas */
+            #contr-perfil .cp-tarjeta > section > form button[type=submit],
+            #contr-perfil .cp-peligro > section > button {
+                width: 100%; min-height: 2.75rem; justify-content: center; padding: 0 1.25rem; border-radius: .5rem;
+                font-size: .875rem; font-weight: 500; text-transform: none; letter-spacing: normal; }
+            /* !important porque Bootstrap define .border y .text-white con !important */
+            #contr-perfil .cp-tarjeta > section > form button[type=submit] { background: #151615; border-color: transparent !important; }
+            #contr-perfil .cp-tarjeta > section > form button[type=submit]:hover { background: #2a2b2a; }
+            /* Eliminar cuenta: acción poco usada y peligrosa, en rojo de contorno para que no compita con Guardar */
+            #contr-perfil .cp-peligro > section > button { background: #fff; border-color: #fecaca !important; color: #b91c1c !important; }
+            #contr-perfil .cp-peligro > section > button:hover { background: #fef2f2; }
+            #contr-perfil .cp-peligro > section { display: grid; gap: 1rem; }
+            #contr-perfil .cp-peligro > section > * { margin-top: 0 !important; }
+            #contr-perfil #password { width: 100%; }
+            /* Modal de confirmación: botones legibles y del mismo tamaño, lado a lado */
+            #contr-perfil .cp-peligro form > div:last-child { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+            #contr-perfil .cp-peligro form > div:last-child button {
+                margin: 0 !important; padding: 0 .75rem !important; white-space: nowrap; min-height: 2.75rem; justify-content: center; border-radius: .5rem;
+                font-size: .875rem; font-weight: 500; text-transform: none; letter-spacing: normal; }
+            @media (min-width: 640px) {
+                #contr-perfil { padding: 1.5rem; }
+                #contr-perfil .cp-tarjeta { padding: 1.5rem; }
+                #contr-perfil .cp-tarjeta > section > form button[type=submit],
+                #contr-perfil .cp-peligro > section > button { width: auto; }
+                #contr-perfil .cp-peligro > section > button { justify-self: start; }
+                #contr-perfil .cp-peligro form > div:last-child { display: flex; justify-content: flex-end; }
+            }
+        </style>
+
+        <div id="contr-perfil">
+            <div class="cp-tarjeta">
+                @include('profile.partials.update-profile-information-form')
+            </div>
+            <div class="cp-tarjeta">
+                @include('profile.partials.update-password-form')
+            </div>
+            <div class="cp-tarjeta cp-peligro">
+                @include('profile.partials.delete-user-form')
+            </div>
+        </div>
+    @else
     <div class="py-12">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
             <div class="p-4 sm:p-8 bg-white dark:bg-gray-800 shadow sm:rounded-lg">
@@ -160,6 +215,7 @@
             </div>
         </div>
     </div>
+    @endif
 </x-dynamic-component>
 
 @if(auth()->user()->role === 'admin')

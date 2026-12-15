@@ -98,12 +98,21 @@ class ClientesPuntoPagoTest extends TestCase
             ->get(route('contrataciones.clientes.index'))
             ->assertOk()
             ->assertSee('Mostrando 1 a 50')
+            ->assertSee('Siguiente &raquo;', false)
             ->assertSee('>9149<', false)
             ->assertDontSee('>9150<', false);
 
         $this->actingAs($usuario)
             ->get(route('contrataciones.clientes.index', ['page' => 2]))
             ->assertOk()
-            ->assertSee('>9150<', false);
+            ->assertSee('>9150<', false)
+            ->assertSee('&laquo; Anterior', false)
+            ->assertDontSee('Previous');
+
+        // El español es solo de Contrataciones: Admin sigue igual
+        $this->actingAs(User::factory()->create(['role' => 'admin']))
+            ->get(route('admin.clientes.index'))
+            ->assertOk()
+            ->assertSee('Next &raquo;', false);
     }
 }
