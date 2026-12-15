@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Contrataciones\ContratacionesController;
+use App\Http\Controllers\Contrataciones\ContratosController;
 use App\Http\Middleware\UsarEspanol;
 use Illuminate\Support\Facades\Route;
 
@@ -16,6 +17,11 @@ Route::middleware(['auth', 'role:contrataciones', UsarEspanol::class])
         Route::get('/clientes/historial/buscar', [ContratacionesController::class, 'clientesHistorialBuscar'])->name('clientes.historial.buscar');
         Route::get('/clientes/{id}', [ContratacionesController::class, 'clientesShow'])->name('clientes.show');
         Route::get('/clientes/{numero}/historial', [ContratacionesController::class, 'clientesHistorial'])->name('clientes.historial');
+        // Antes de '/{id}': si no, 'contratos' caería en esa ruta
+        Route::get('/contratos', [ContratosController::class, 'index'])->name('contratos.index');
+        Route::get('/contratos/nuevo/{tipo}', [ContratosController::class, 'crear'])
+            ->whereIn('tipo', array_keys(config('contratos.tipos')))
+            ->name('contratos.crear');
         Route::get('/create', [ContratacionesController::class, 'create'])->name('create');
         Route::post('/', [ContratacionesController::class, 'store'])->name('store');
         Route::get('/{id}', [ContratacionesController::class, 'show'])->name('show');
