@@ -184,7 +184,9 @@ class ContratacionesContratosTest extends TestCase
             ->assertOk()
             ->assertSeeInOrder([
                 '<template x-if="paquete.red === \'antena\'">',
-                '<select id="cn-modelo" x-model="f.modelo">', '<option value="LBE 5AC">', '<option value="LOCO 5AC">', '<option value="PBE 5AC">', '</select>',
+                '<select id="cn-modelo" x-model="f.modelo">', '<option value="LBE 5AC">', '<option value="LOCO 5AC">', '<option value="PBE 5AC">',
+                '<option value=""></option>', // en blanco
+                '</select>',
                 '<template x-if="paquete.red === \'fibra\'">',
                 '<input id="cn-modelo" type="text" x-model="f.modelo">',
             ], false);

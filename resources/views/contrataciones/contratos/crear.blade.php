@@ -492,7 +492,7 @@
                         <legend>Equipo</legend>
                         <div class="cn-campos">
                             <div class="cn-campo m a3"><label for="cn-marca">Marca</label><input id="cn-marca" type="text" x-model="f.marca"></div>
-                            {{-- Red con varios modelos (antena): lista; con uno (fibra): se escribe --}}
+                            {{-- Red con varios modelos (antena, permanencia voluntaria): lista con una opción en blanco; con uno (fibra): se escribe --}}
                             <div class="cn-campo m a3"><label for="cn-modelo">Modelo</label>
                                 @foreach ($catalogo['redes'] as $clave => $red)
                                     <template x-if="paquete.red === @js($clave)">

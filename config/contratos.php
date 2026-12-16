@@ -82,7 +82,7 @@ return [
 
     // Antena o fibra: texto de "tecnología" en la carátula y equipo (con más de un modelo se elige de lista)
     'redes' => [
-        'antena' => ['nombre' => 'Antena', 'tecnologia' => 'Inalámbrico. Ilimitado', 'marca' => 'Ubiquiti', 'modelos' => ['LBE 5AC', 'LOCO 5AC', 'PBE 5AC']],
+        'antena' => ['nombre' => 'Antena', 'tecnologia' => 'Inalámbrico. Ilimitado', 'marca' => 'Ubiquiti', 'modelos' => ['LBE 5AC', 'LOCO 5AC', 'PBE 5AC', '']], // '' = en blanco
         'fibra' => ['nombre' => 'Fibra', 'tecnologia' => 'Fibra óptica', 'marca' => 'V-Sol', 'modelos' => ['V2804N-Z']],
     ],
 
