@@ -24,6 +24,11 @@ class ContratosController extends Controller
         $municipio = array_key_first($municipios);
         // Paquete por defecto del tipo; de su red (antena/fibra) salen marca y modelo
         $catalogo = ['paquetes' => config('contratos.paquetes'), 'redes' => config('contratos.redes')];
+        // Redes del tipo (Comunidad y Alámbrico: solo fibra); sin 'redes', todas
+        if ($redes = $contrato['redes'] ?? null) {
+            $catalogo['paquetes'] = array_filter($catalogo['paquetes'], fn (array $p) => in_array($p['red'], $redes, true));
+            $catalogo['redes'] = array_intersect_key($catalogo['redes'], array_flip($redes));
+        }
         // Megas de descarga propios del tipo (Comunidad); los demás datos del paquete no cambian
         foreach ($contrato['descarga'] ?? [] as $codigo => $megas) {
             $catalogo['paquetes'][$codigo]['descarga'] = $megas;
@@ -35,11 +40,11 @@ class ContratosController extends Controller
             'nombre' => '', 'paterno' => '', 'materno' => '',
             'calle' => '', 'ext' => '', 'int' => '', 'colonia' => '',
             'municipio' => $municipio, 'estado' => 'Gto.', 'cp' => $municipios[$municipio],
-            'telefono' => '', 'tipo_tel' => 'movil', 'whatsapp' => '', 'rfc' => '', 'correo' => '',
+            'telefono' => '', 'tipo_tel' => 'movil', 'whatsapp' => '', 'whatsapp_igual' => false, 'rfc' => '', 'correo' => '',
             'paquete' => $contrato['paquete'],
             'marca' => $red['marca'], 'modelo' => $red['modelos'][0], 'serie' => '', 'equipos' => $contrato['numero_equipos'],
             'precio' => (string) ($contrato['costo_instalacion'] ?? ''),
-            'mismo_domicilio' => false, 'dom_instalacion' => '', 'fecha_instalacion' => '', 'hora' => '',
+            'mismo_domicilio' => false, 'dom_instalacion' => '',
             'fecha' => now()->format('Y-m-d'),
         ];
 

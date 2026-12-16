@@ -25,7 +25,8 @@ class ContratacionesContratosTest extends TestCase
             ->assertOk()
             ->assertSee('aria-current="page"', false)
             ->assertSee('Nuevo contrato')
-            ->assertSeeInOrder(['Permanencia voluntaria', 'Antena', 'Comodato', '20 Mb · Comunidad', 'Comodato', 'Contrato de 6 meses']);
+            ->assertSeeInOrder(['Permanencia voluntaria', 'Antena', 'Comunidad', 'Comodato', 'Alámbrico', 'Contrato de 6 meses'])
+            ->assertDontSee('20 Mb');
 
         foreach (array_keys(config('contratos.tipos')) as $tipo) {
             $respuesta->assertSee('href="' . route('contrataciones.contratos.crear', $tipo) . '"', false);
@@ -114,7 +115,10 @@ class ContratacionesContratosTest extends TestCase
                     '<option value="San Luis de la Paz" data-cp="37900">',
                     '<option value="Dolores Hidalgo" data-cp="37800">',
                     '<option value="San Diego de la Unión" data-cp="37850">',
+                    '<option value="__otro">Otro (escribir)</option>',
                     '</select>',
+                    // Con "Otro" se escribe a mano: el campo guarda el mismo dato que va a la hoja
+                    '<input id="cn-municipio-otro" type="text" x-ref="municipioOtro" hidden x-bind:hidden="!otroMunicipio" x-model="f.municipio"',
                 ], false)
                 ->assertViewHas('datos', fn (array $d) => $d['municipio'] === 'San Luis de la Paz' && $d['cp'] === '37900');
         }
@@ -144,14 +148,25 @@ class ContratacionesContratosTest extends TestCase
         ];
 
         foreach ($porDefecto as $tipo => [$paquete, $marca, $modelo]) {
-            $this->actingAs($usuario)
+            // Permanencia voluntaria: antena y fibra; Comunidad y Alámbrico: solo fibra
+            $antena = $tipo === 'permanencia-antena'
+                ? ['<optgroup label="Antena">', '<option value="IPV12">IPV12 · 12 Mb · $300 al mes</option>', '<option value="IPV40">']
+                : [];
+            $respuesta = $this->actingAs($usuario)
                 ->get(route('contrataciones.contratos.crear', $tipo))
                 ->assertOk()
                 ->assertSeeInOrder([
                     '<select id="cn-paquete" x-model="f.paquete">',
-                    '<optgroup label="Antena">', '<option value="IPV12">IPV12 · 12 Mb · $300 al mes</option>', '<option value="IPV40">',
+                    ...$antena,
                     '<optgroup label="Fibra">', '<option value="FCS20">', '<option value="FCS50">',
-                ], false)
+                ], false);
+            if (! $antena) {
+                $respuesta->assertDontSee('<optgroup label="Antena">', false)
+                    ->assertDontSee('<option value="IPV', false)
+                    ->assertViewHas('catalogo', fn (array $c) => array_keys($c['redes']) === ['fibra']
+                        && array_keys($c['paquetes']) === ['FCS20', 'FCS30', 'FCS40', 'FCS50']);
+            }
+            $respuesta
                 // Paquete, folio, megas, cuota y tecnología de la hoja salen del paquete elegido
                 ->assertSee('<span x-text="f.paquete"></span>', false)
                 ->assertSee('<span x-text="paquete.folio"></span>', false)
@@ -165,7 +180,7 @@ class ContratacionesContratosTest extends TestCase
     public function test_modelo_es_lista_si_es_antena_y_se_escribe_si_es_fibra(): void
     {
         $this->actingAs($this->contrataciones())
-            ->get(route('contrataciones.contratos.crear', 'comodato-6-meses'))
+            ->get(route('contrataciones.contratos.crear', 'permanencia-antena'))
             ->assertOk()
             ->assertSeeInOrder([
                 '<template x-if="paquete.red === \'antena\'">',
@@ -245,8 +260,8 @@ class ContratacionesContratosTest extends TestCase
     {
         $orden = ['cn-numero', 'cn-nombre', 'cn-paterno', 'cn-materno', 'cn-calle', 'cn-ext', 'cn-int', 'cn-colonia',
             'cn-municipio', 'cn-estado', 'cn-cp', 'cn-telefono', 'cn-whatsapp', 'cn-rfc', 'cn-paquete',
-            'cn-marca', 'cn-modelo', 'cn-serie', 'cn-equipos', 'cn-dom-inst', 'cn-fecha-inst', 'cn-hora',
-            'cn-precio', 'cn-correo', 'cn-fecha'];
+            'cn-marca', 'cn-modelo', 'cn-serie', 'cn-equipos', 'cn-dom-inst', 'cn-fecha',
+            'cn-precio', 'cn-correo'];
         $etiquetas = fn (array $ids) => array_map(fn ($id) => '<label for="' . $id . '">', $ids);
 
         $this->actingAs($this->contrataciones())
@@ -254,7 +269,14 @@ class ContratacionesContratosTest extends TestCase
             ->assertOk()
             ->assertSeeInOrder($etiquetas($orden), false)
             // costo de la instalación en Instalación; correo (segunda hoja) al final, antes de la firma
-            ->assertSeeInOrder(['<legend>Instalación</legend>', 'Costo de la instalación', '<legend>Envío por correo</legend>', 'Correo electrónico', '<legend>Firma</legend>'], false)
+            ->assertSeeInOrder(['<legend>Instalación</legend>', 'Costo de la instalación', '<legend>Envío por correo</legend>', 'Correo electrónico'], false)
+            // Una sola fecha: la de instalación es la del contrato
+            ->assertDontSee('<legend>Firma</legend>', false)
+            ->assertDontSee('fecha_instalacion', false)
+            // La hora no se captura: siempre 9:00 am
+            ->assertDontSee('cn-hora', false)
+            ->assertSee('<td class="b">Hora:</td><td>9:00 am</td>', false)
+            ->assertSee('<td class="b">Fecha:</td><td x-text="fechaTexto(f.fecha)"></td>', false)
             // Formulario ancho: número de servicio, nombre y apellidos en un mismo renglón (3 de 12 columnas cada uno)
             ->assertSeeInOrder(['<div class="cn-campo a3"><label for="cn-numero">', '<div class="cn-campo a3"><label for="cn-nombre">',
                 '<div class="cn-campo m a3"><label for="cn-paterno">', '<div class="cn-campo m a3"><label for="cn-materno">'], false);
@@ -285,6 +307,24 @@ class ContratacionesContratosTest extends TestCase
                 ->assertOk()
                 ->assertSee('FCS20 · 30 Mb · $300 al mes')
                 ->assertViewHas('catalogo', fn (array $c) => $megas($c) === ['FCS20' => 30, 'FCS30' => 50, 'FCS40' => 70, 'FCS50' => 100]);
+        }
+    }
+
+    public function test_casilla_tambien_es_whatsapp_en_telefono(): void
+    {
+        foreach (array_keys(config('contratos.tipos')) as $tipo) {
+            $this->actingAs($this->contrataciones())
+                ->get(route('contrataciones.contratos.crear', $tipo))
+                ->assertOk()
+                ->assertSeeInOrder([
+                    '<label for="cn-telefono">Teléfono</label>',
+                    '<input type="checkbox" x-model="f.whatsapp_igual"> También es WhatsApp',
+                    '<input id="cn-whatsapp" type="tel" x-model="f.whatsapp" x-bind:readonly="f.whatsapp_igual">',
+                ], false)
+                // Marcada: el WhatsApp copia el teléfono y lo sigue; desmarcada: se vacía para escribirlo
+                ->assertSee("this.\$watch('f.telefono', (numero) => { if (this.f.whatsapp_igual) this.f.whatsapp = numero; });", false)
+                ->assertSee("this.f.whatsapp = igual ? this.f.telefono : '';", false)
+                ->assertViewHas('datos', fn (array $d) => $d['whatsapp_igual'] === false && $d['whatsapp'] === '');
         }
     }
 

@@ -34,6 +34,7 @@ $comodato = [
     // Formato del documento: 'comodato' lleva número de contrato, "el SUSCRIPTOR/PROVEEDOR" en mayúsculas y pagaré
     'formato' => 'comodato',
     'paquete' => 'FCS20', // el que aparece elegido; se cambia en el formulario
+    'redes' => ['fibra'], // Comunidad y Alámbrico: solo paquetes FCS (sin antena)
     'reconexion' => '$ 50.00',
     'plazo_forzoso' => '6 MESES',
     'penalidad' => 'PAGO DEL 20% DE LOS MESES RESTANTES AL PLAZO FORZOSO',
@@ -55,6 +56,9 @@ $comodato = [
 
 return [
     'proveedor' => $proveedor,
+
+    // Hora de instalación que se imprime en todos los contratos (no se captura)
+    'hora_instalacion' => '9:00 am',
 
     // Municipio => C.P. de la cabecera. El primero queda por defecto en el formulario.
     'municipios' => [
@@ -114,13 +118,15 @@ return [
         ],
 
         'comodato-20mb-comunidad' => array_merge($comodato, [
-            'detalle' => '20 Mb · Comunidad',
+            'nombre' => 'Comunidad', // es un comodato; en la lista sale como Comunidad
+            'detalle' => 'Comodato',
             'costo' => '$600.00',
             // En comunidad la fibra da otros megas de descarga (la cuota, folio y subida son los del paquete)
             'descarga' => ['FCS20' => 20, 'FCS30' => 30, 'FCS40' => 40, 'FCS50' => 50],
         ]),
 
         'comodato-6-meses' => array_merge($comodato, [
+            'nombre' => 'Alámbrico', // es un comodato; en la lista sale como Alámbrico
             'detalle' => 'Contrato de 6 meses',
             'costo' => '$500.00',
         ]),

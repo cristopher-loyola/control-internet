@@ -134,7 +134,7 @@
                             <colgroup><col style="width:20%"><col style="width:40%"><col style="width:15%"><col style="width:25%"></colgroup>
                             <tr><td colspan="4" class="b c">INSTALACIÓN DEL EQUIPO</td></tr>
                             <tr><td colspan="2" class="b c">Domicilio Instalación:</td><td colspan="2" x-text="domicilioInstalacion"></td></tr>
-                            <tr><td class="b">Fecha:</td><td x-text="fechaTexto(f.fecha_instalacion)"></td><td class="b">Hora:</td><td x-text="f.hora"></td></tr>
+                            <tr><td class="b">Fecha:</td><td x-text="fechaTexto(f.fecha)"></td><td class="b">Hora:</td><td>{{ config('contratos.hora_instalacion') }}</td></tr>
                             @if ($contrato['costo_instalacion'])
                                 <tr><td class="b">Costo</td><td colspan="3" x-text="precioTexto"></td></tr>
                             @else

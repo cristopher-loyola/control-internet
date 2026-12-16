@@ -29,11 +29,11 @@
         #contr-contrato fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
         #contr-contrato legend { float: none; width: auto; margin: 0 0 .5rem; padding: 0; font-size: .75rem; font-weight: 500; color: #6b7280; letter-spacing: .02em; }
         #contr-contrato .cn-campos { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .625rem .5rem; }
-        #contr-contrato .cn-campo { grid-column: span 6; display: grid; gap: .25rem; min-width: 0; }
+        #contr-contrato .cn-campo { grid-column: span 6; display: grid; gap: .25rem; align-content: start; min-width: 0; }
         #contr-contrato .cn-campo.m { grid-column: span 3; }
         #contr-contrato .cn-campo.s { grid-column: span 2; }
         #contr-contrato .cn-campo label, #contr-contrato .cn-etiqueta { margin: 0; font-size: .8125rem; font-weight: 500; color: #151615; }
-        #contr-contrato .cn-campo input:not([type=radio]),
+        #contr-contrato .cn-campo input:not([type=radio]):not([type=checkbox]),
         #contr-contrato .cn-campo select { width: 100%; min-height: 2.5rem; padding: 0 .625rem; border: 1px solid #d1d5db; border-radius: .5rem;
                                           background-color: #fff; color: #151615; font-size: .875rem; }
         #contr-contrato .cn-campo select { padding-right: 2.25rem; }
@@ -43,6 +43,8 @@
         #contr-contrato .cn-check input { width: 1.125rem; height: 1.125rem; margin: 0; border-color: #9ca3af; border-radius: .25rem; color: #151615; cursor: pointer; }
         #contr-contrato .cn-check input:focus { box-shadow: none; }
         #contr-contrato .cn-check input:focus-visible { outline: 2px solid #151615; outline-offset: 2px; }
+        #contr-contrato .cn-campo .cn-check { min-height: 1.75rem; font-size: .8125rem; font-weight: 400; }
+        #contr-contrato .cn-campo input[readonly]:not([type=radio]):not([type=checkbox]) { background-color: #F3F3F3; color: #6b7280; }
         #contr-contrato .cn-campo input::placeholder { color: #9ca3af; }
         #contr-contrato .cn-segmento { display: inline-grid; grid-template-columns: 1fr 1fr; padding: .1875rem; border-radius: .5rem; background: #F3F3F3; }
         #contr-contrato .cn-segmento label { position: relative; display: flex; align-items: center; justify-content: center; min-height: 2.125rem; padding: 0 .75rem;
@@ -50,7 +52,6 @@
         #contr-contrato .cn-segmento input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
         #contr-contrato .cn-segmento label:has(input:checked) { background: #fff; color: #151615; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
         #contr-contrato .cn-segmento label:has(input:focus-visible) { outline: 2px solid #151615; outline-offset: 1px; }
-        #contr-contrato .cn-nota { margin: 0; padding: .75rem .875rem; border-radius: .5rem; background: #F3F3F3; font-size: .8125rem; color: #6b7280; }
 
         /* Vista previa: la hoja mide 8.5in y se escala al ancho disponible */
         #contr-contrato .cn-vista { padding: .75rem; border-radius: .75rem; background: #F3F3F3; overflow: hidden; }
@@ -78,8 +79,7 @@
             #contr-contrato .cn-campo.a3 { grid-column: span 3; }
             #contr-contrato .cn-campo.a4 { grid-column: span 4; }
             #contr-contrato .cn-campo.a6 { grid-column: span 6; }
-            #contr-contrato .cn-form > .a4 { grid-column: span 4; }
-            #contr-contrato .cn-form > .a8 { grid-column: span 8; }
+            #contr-contrato .cn-campo.a8 { grid-column: span 8; }
         }
         @media (min-width: 640px) { #contr-contrato { padding: 1.5rem; } }
 
@@ -175,7 +175,7 @@
             // Cada hoja llena la carta completa, sin hueco abajo: busca el --extra (px que crecen filas y espacios)
             // con el que el contenido toca el margen inferior. Se mide en la vista previa y otra vez en el marco de impresión.
             // Campos cuyo dato sale en la hoja con otro nombre (getter); los demás salen como f.<campo>
-            const EN_HOJA = { dom_instalacion: 'domicilioInstalacion', mismo_domicilio: 'domicilioInstalacion', precio: 'precioTexto' };
+            const EN_HOJA = { dom_instalacion: 'domicilioInstalacion', mismo_domicilio: 'domicilioInstalacion', precio: 'precioTexto', whatsapp_igual: 'f.whatsapp' };
             const ALTO_HOJA = 1054, MARGEN_ABAJO = 36;
             const rellenarHojas = (raiz) => {
                 raiz.querySelectorAll('.ch-pagina').forEach((hoja) => {
@@ -198,6 +198,7 @@
             return {
                 f: inicial,
                 escala: 1,
+                otroMunicipio: false, // "Otro (escribir)" en la lista de municipios
                 init() {
                     const vista = this.$refs.vista;
                     const ajustar = () => {
@@ -216,6 +217,10 @@
                         this.f.modelo = catalogo.redes[ahora.red].modelos[0];
                     });
 
+                    // "También es WhatsApp": el WhatsApp es el mismo número del teléfono
+                    this.$watch('f.telefono', (numero) => { if (this.f.whatsapp_igual) this.f.whatsapp = numero; });
+                    this.$watch('f.whatsapp_igual', (igual) => { this.f.whatsapp = igual ? this.f.telefono : ''; });
+
                     // Rellenar otra vez cuando cambia lo capturado (puede partir renglones)
                     let cuadro = 0;
                     const rellenar = () => {
@@ -230,10 +235,10 @@
                     // se mueve a donde ese dato sale en el contrato; el campo con foco se marca en la hoja.
                     const forma = this.$refs.forma;
                     const suave = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
-                    const claveDe = (el) => (/^f\.(\w+)$/.exec(el?.getAttribute('x-model') || '') || [])[1];
+                    const claveDe = (el) => el?.dataset?.campo || (/^f\.(\w+)$/.exec(el?.getAttribute('x-model') || '') || [])[1];
                     const destinos = (clave) => {
                         const expr = EN_HOJA[clave] || 'f.' + clave;
-                        // Aparece la expresión y no sigue una letra: f.fecha no es f.fecha_instalacion
+                        // Aparece la expresión y no sigue una letra: f.numero no es f.numero_x
                         const usa = (texto) => {
                             const i = texto.indexOf(expr);
                             return i >= 0 && !/\w/.test(texto.charAt(i + expr.length));
@@ -320,10 +325,21 @@
                 get domicilioCompleto() {
                     return [this.domicilio, t(this.f.municipio), t(this.f.estado)].filter(Boolean).join(', ');
                 },
-                // C.P. de la cabecera del municipio elegido, salvo que ya hayan escrito otro
+                // Municipio de la lista: pone el C.P. de su cabecera, salvo que ya hayan escrito otro.
+                // "Otro (escribir)": se escribe a mano en el campo que aparece abajo, con su C.P.
                 cambiarMunicipio(select) {
-                    const cps = [...select.options].map((o) => o.dataset.cp);
-                    if (!t(this.f.cp) || cps.includes(t(this.f.cp))) this.f.cp = select.selectedOptions[0].dataset.cp;
+                    const cps = [...select.options].map((o) => o.dataset.cp).filter(Boolean);
+                    const cpDeLista = !t(this.f.cp) || cps.includes(t(this.f.cp));
+                    if (select.value === '__otro') {
+                        this.otroMunicipio = true;
+                        this.f.municipio = '';
+                        if (cpDeLista) this.f.cp = '';
+                        this.$nextTick(() => this.$refs.municipioOtro.focus());
+                        return;
+                    }
+                    if (cpDeLista || this.otroMunicipio) this.f.cp = select.selectedOptions[0].dataset.cp;
+                    this.otroMunicipio = false;
+                    this.f.municipio = select.value;
                 },
                 // Domicilio de instalación vacío + Tab = copia el del suscriptor para agregarle algo
                 usarMismoDomicilio() {
@@ -420,11 +436,14 @@
                             <div class="cn-campo m a3"><label for="cn-int">#Int.</label><input id="cn-int" type="text" x-model="f.int"></div>
                             <div class="cn-campo a4"><label for="cn-colonia">Colonia</label><input id="cn-colonia" type="text" x-model="f.colonia" autocomplete="off"></div>
                             <div class="cn-campo a4"><label for="cn-municipio">Municipio</label>
-                                <select id="cn-municipio" x-model="f.municipio" x-on:change="cambiarMunicipio($event.target)">
+                                <select id="cn-municipio" data-campo="municipio" x-bind:value="otroMunicipio ? '__otro' : f.municipio" x-on:change="cambiarMunicipio($event.target)">
                                     @foreach ($municipios as $nombre => $cp)
                                         <option value="{{ $nombre }}" data-cp="{{ $cp }}">{{ $nombre }}</option>
                                     @endforeach
+                                    <option value="__otro">Otro (escribir)</option>
                                 </select>
+                                <input id="cn-municipio-otro" type="text" x-ref="municipioOtro" hidden x-bind:hidden="!otroMunicipio" x-model="f.municipio"
+                                       autocomplete="off" placeholder="Escribe el municipio" aria-label="Otro municipio">
                             </div>
                             <div class="cn-campo m a2"><label for="cn-estado">Estado</label><input id="cn-estado" type="text" x-model="f.estado"></div>
                             <div class="cn-campo m a2"><label for="cn-cp">C.P.</label><input id="cn-cp" type="text" inputmode="numeric" x-model="f.cp"></div>
@@ -442,8 +461,10 @@
                                     <label><input type="radio" value="fijo" x-model="f.tipo_tel">Fijo</label>
                                 </div>
                             </div>
-                            <div class="cn-campo a3"><label for="cn-telefono">Teléfono</label><input id="cn-telefono" type="tel" x-model="f.telefono"></div>
-                            <div class="cn-campo m a3"><label for="cn-whatsapp">WhatsApp</label><input id="cn-whatsapp" type="tel" x-model="f.whatsapp"></div>
+                            <div class="cn-campo a3"><label for="cn-telefono">Teléfono</label><input id="cn-telefono" type="tel" x-model="f.telefono">
+                                <label class="cn-check"><input type="checkbox" x-model="f.whatsapp_igual"> También es WhatsApp</label>
+                            </div>
+                            <div class="cn-campo m a3"><label for="cn-whatsapp">WhatsApp</label><input id="cn-whatsapp" type="tel" x-model="f.whatsapp" x-bind:readonly="f.whatsapp_igual"></div>
                             <div class="cn-campo m a3"><label for="cn-rfc">RFC</label><input id="cn-rfc" type="text" x-model="f.rfc" autocapitalize="characters"></div>
                         </div>
                     </fieldset>
@@ -499,8 +520,8 @@
                             <div class="cn-campo" x-show="!f.mismo_domicilio"><label for="cn-dom-inst">Domicilio de instalación</label>
                                 <input id="cn-dom-inst" type="text" x-ref="domInst" x-model="f.dom_instalacion" autocomplete="off" x-on:keydown.tab="tabMismoDomicilio($event)">
                             </div>
-                            <div class="cn-campo m a4"><label for="cn-fecha-inst">Fecha</label><input id="cn-fecha-inst" type="date" x-model="f.fecha_instalacion"></div>
-                            <div class="cn-campo m a4"><label for="cn-hora">Hora</label><input id="cn-hora" type="time" x-model="f.hora"></div>
+                            {{-- Una sola fecha: la del contrato es también la de instalación, del pagaré y de las firmas --}}
+                            <div class="cn-campo m a4"><label for="cn-fecha">Fecha</label><input id="cn-fecha" type="date" x-model="f.fecha"></div>
                             @if ($contrato['costo_instalacion'])
                                 {{-- Costo de la instalación editable (permanencia voluntaria); compra-venta queda fija --}}
                                 <div class="cn-campo m a4"><label for="cn-precio">Costo de la instalación</label>
@@ -511,21 +532,12 @@
                     </fieldset>
 
                     {{-- Va en la segunda hoja, por eso al final --}}
-                    <fieldset class="a8">
+                    <fieldset>
                         <legend>Envío por correo</legend>
                         <div class="cn-campos">
-                            <div class="cn-campo"><label for="cn-correo">Correo electrónico</label><input id="cn-correo" type="email" inputmode="email" autocapitalize="off" spellcheck="false" x-model="f.correo"></div>
+                            <div class="cn-campo a8"><label for="cn-correo">Correo electrónico</label><input id="cn-correo" type="email" inputmode="email" autocapitalize="off" spellcheck="false" x-model="f.correo"></div>
                         </div>
                     </fieldset>
-
-                    <fieldset class="a4">
-                        <legend>Firma</legend>
-                        <div class="cn-campos">
-                            <div class="cn-campo"><label for="cn-fecha">Fecha del contrato</label><input id="cn-fecha" type="date" x-model="f.fecha"></div>
-                        </div>
-                    </fieldset>
-
-                    <p class="cn-nota">Método de pago, autorización de cargo a tarjeta, el SI/NO de Factura, servicios adicionales y conceptos facturables se imprimen en blanco para llenarse a mano.</p>
                 </div>
 
                 <div class="cn-vista" x-ref="vista" aria-label="Vista previa del contrato">
