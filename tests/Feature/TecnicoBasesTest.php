@@ -1,0 +1,166 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Base;
+use App\Models\BaseFoto;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+/**
+ * Soporte Técnico → Bases: inventario de equipos y fotos de cada base.
+ */
+class TecnicoBasesTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function tecnico(): User
+    {
+        return User::factory()->create(['role' => 'tecnico']);
+    }
+
+    public function test_bases_aparece_en_el_menu_y_empieza_vacia(): void
+    {
+        $this->actingAs($this->tecnico())
+            ->get(route('tecnico.bases.index'))
+            ->assertOk()
+            ->assertSeeInOrder([route('tecnico.contratos.index'), route('tecnico.bases.index'), route('tecnico.cortes.index')], false)
+            ->assertSee('aria-current="page"', false)
+            ->assertSee('Aún no hay bases.')
+            ->assertSee('Agregar base');
+    }
+
+    public function test_solo_soporte_tecnico_entra_a_bases(): void
+    {
+        $base = Base::create(['nombre' => 'Cerro']);
+
+        $this->actingAs(User::factory()->create(['role' => 'contrataciones']))
+            ->get(route('tecnico.bases.show', $base))
+            ->assertStatus(403);
+
+        $this->get(route('tecnico.bases.index'))->assertStatus(403);
+    }
+
+    public function test_agregar_una_base_normaliza_la_ubicacion_y_no_repite_nombres(): void
+    {
+        $tecnico = $this->tecnico();
+
+        $this->actingAs($tecnico)
+            ->post(route('tecnico.bases.store'), ['nombre' => '  Cerro del Gallo ', 'coordenadas' => '21.2981944 ,  -100.5266667', 'notas' => 'Llave con Juan'])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('tecnico.bases.show', Base::first()));
+
+        $base = Base::first();
+        $this->assertSame('Cerro del Gallo', $base->nombre);
+        $this->assertSame('21.298194,-100.526667', $base->coordenadas);
+
+        $this->actingAs($tecnico)
+            ->from(route('tecnico.bases.index'))
+            ->post(route('tecnico.bases.store'), ['nombre' => 'Cerro del Gallo', 'coordenadas' => 'por el cerro'])
+            ->assertSessionHasErrorsIn('base', ['nombre', 'coordenadas']);
+
+        $this->actingAs($tecnico)
+            ->put(route('tecnico.bases.update', $base), ['nombre' => 'Cerro del Gallo', 'coordenadas' => '', 'notas' => ''])
+            ->assertSessionHasNoErrors();
+        $this->assertNull($base->refresh()->coordenadas);
+        $this->assertSame(1, Base::count());
+    }
+
+    public function test_equipos_se_agregan_editan_y_quitan_y_se_resumen_por_tipo(): void
+    {
+        $tecnico = $this->tecnico();
+        $base = Base::create(['nombre' => 'Cerro']);
+
+        foreach ([
+            ['tipo' => 'antena', 'descripcion' => 'LiteBeam 5AC', 'cantidad' => 3, 'notas' => 'Sector norte'],
+            ['tipo' => 'panel', 'descripcion' => '450 W', 'cantidad' => 4],
+            ['tipo' => 'bateria', 'descripcion' => '', 'cantidad' => 1],
+        ] as $equipo) {
+            $this->actingAs($tecnico)
+                ->post(route('tecnico.bases.equipos.store', $base), $equipo)
+                ->assertSessionHasNoErrors()
+                ->assertRedirect(route('tecnico.bases.show', $base) . '#equipos');
+        }
+
+        $this->assertSame('3 antenas · 4 paneles solares · 1 batería', $base->load('equipos')->resumenEquipos());
+
+        $this->actingAs($tecnico)
+            ->get(route('tecnico.bases.show', $base))
+            ->assertOk()
+            ->assertSeeInOrder(['Antenas', 'LiteBeam 5AC', 'Sector norte', '3 pzas', 'Paneles solares', '450 W', 'Baterías', 'Sin marca ni modelo'])
+            ->assertDontSee('Controladores');
+
+        $this->actingAs($tecnico)
+            ->get(route('tecnico.bases.index'))
+            ->assertSee('3 antenas · 4 paneles solares · 1 batería');
+
+        $antena = $base->equipos()->where('tipo', 'antena')->first();
+        $this->actingAs($tecnico)
+            ->put(route('tecnico.bases.equipos.update', [$base, $antena]), ['tipo' => 'antena', 'descripcion' => 'LiteBeam 5AC Gen2', 'cantidad' => 2])
+            ->assertSessionHasNoErrors();
+        $this->assertSame(['LiteBeam 5AC Gen2', 2, null], [$antena->refresh()->descripcion, $antena->cantidad, $antena->notas]);
+
+        $this->actingAs($tecnico)
+            ->post(route('tecnico.bases.equipos.store', $base), ['tipo' => 'router', 'cantidad' => 0])
+            ->assertSessionHasErrorsIn('equipo', ['tipo', 'cantidad']);
+
+        // Un equipo de otra base no se toca desde esta
+        $otra = Base::create(['nombre' => 'Otra']);
+        $this->actingAs($tecnico)
+            ->delete(route('tecnico.bases.equipos.destroy', [$otra, $antena]))
+            ->assertNotFound();
+
+        $this->actingAs($tecnico)
+            ->delete(route('tecnico.bases.equipos.destroy', [$base, $antena]))
+            ->assertRedirect(route('tecnico.bases.show', $base) . '#equipos');
+        $this->assertSame(2, $base->equipos()->count());
+    }
+
+    public function test_fotos_se_suben_por_grupo_se_ven_con_sesion_y_se_borran(): void
+    {
+        Storage::fake('local');
+        $tecnico = $this->tecnico();
+        $base = Base::create(['nombre' => 'Cerro']);
+
+        $this->actingAs($tecnico)
+            ->post(route('tecnico.bases.fotos.store', $base), [
+                'grupo' => 'paneles',
+                'fotos' => [UploadedFile::fake()->image('a.jpg', 800, 600), UploadedFile::fake()->image('b.jpg')],
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('tecnico.bases.show', $base) . '#fotos')
+            ->assertSessionHas('aviso_base', '2 fotos agregadas a Paneles.');
+
+        $foto = BaseFoto::first();
+        $this->assertSame('paneles', $foto->grupo);
+        $this->assertStringStartsWith('bases/' . $base->id . '/', $foto->ruta);
+        Storage::disk('local')->assertExists($foto->ruta);
+
+        $this->actingAs($tecnico)
+            ->get(route('tecnico.bases.show', $base))
+            ->assertSee('src="' . route('tecnico.bases.fotos.ver', [$base, $foto]) . '"', false)
+            ->assertSeeInOrder(['Antena', 'Sin fotos.', 'Paneles', route('tecnico.bases.fotos.ver', [$base, $foto]), 'Baterías', 'Sin fotos.'], false);
+
+        $this->actingAs($tecnico)->get(route('tecnico.bases.fotos.ver', [$base, $foto]))->assertOk();
+
+        // No es una foto
+        $this->actingAs($tecnico)
+            ->post(route('tecnico.bases.fotos.store', $base), ['grupo' => 'antena', 'fotos' => [UploadedFile::fake()->create('lista.pdf', 10, 'application/pdf')]])
+            ->assertSessionHasErrorsIn('fotos', ['fotos.0']);
+
+        $this->actingAs($tecnico)->delete(route('tecnico.bases.fotos.destroy', [$base, $foto]))->assertRedirect();
+        Storage::disk('local')->assertMissing($foto->ruta);
+        $this->assertSame(1, $base->fotos()->count());
+
+        // Eliminar la base borra sus equipos, sus fotos y la carpeta
+        $base->equipos()->create(['tipo' => 'antena', 'cantidad' => 1]);
+        $this->actingAs($tecnico)
+            ->delete(route('tecnico.bases.destroy', $base))
+            ->assertRedirect(route('tecnico.bases.index'));
+        $this->assertSame([0, 0, 0], [Base::count(), BaseFoto::count(), \App\Models\BaseEquipo::count()]);
+        $this->assertSame([], Storage::disk('local')->allFiles('bases/' . $base->id));
+    }
+}

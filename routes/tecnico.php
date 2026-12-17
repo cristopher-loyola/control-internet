@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\CortesController;
 use App\Http\Controllers\Contrataciones\ContratosController;
+use App\Http\Controllers\Tecnico\BasesController;
 use App\Http\Controllers\Tecnico\TecnicoController;
 use Illuminate\Support\Facades\Route;
 
@@ -41,6 +42,21 @@ Route::middleware(['auth', 'role:tecnico'])
         Route::get('/contratos/nuevo/{tipo}', [ContratosController::class, 'crear'])
             ->whereIn('tipo', array_keys(config('contratos.tipos')))
             ->name('contratos.crear');
+
+        // Inventario de bases: equipos y fotos de cada base. Antes de '/{id}'
+        Route::controller(BasesController::class)->prefix('bases')->name('bases.')->scopeBindings()->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::get('/{base}', 'show')->whereNumber('base')->name('show');
+            Route::put('/{base}', 'update')->whereNumber('base')->name('update');
+            Route::delete('/{base}', 'destroy')->whereNumber('base')->name('destroy');
+            Route::post('/{base}/equipos', 'equiposStore')->whereNumber('base')->name('equipos.store');
+            Route::put('/{base}/equipos/{equipo}', 'equiposUpdate')->whereNumber(['base', 'equipo'])->name('equipos.update');
+            Route::delete('/{base}/equipos/{equipo}', 'equiposDestroy')->whereNumber(['base', 'equipo'])->name('equipos.destroy');
+            Route::post('/{base}/fotos', 'fotosStore')->whereNumber('base')->name('fotos.store');
+            Route::get('/{base}/fotos/{foto}', 'fotosVer')->whereNumber(['base', 'foto'])->name('fotos.ver');
+            Route::delete('/{base}/fotos/{foto}', 'fotosDestroy')->whereNumber(['base', 'foto'])->name('fotos.destroy');
+        });
 
         Route::get('/create', [TecnicoController::class, 'create'])->name('create');
         Route::post('/', [TecnicoController::class, 'store'])->name('store');

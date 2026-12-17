@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Tecnico;
 
 use App\Http\Controllers\Controller;
+use App\Support\Coordenadas;
 use Illuminate\Http\Request;
 use App\Models\Usuario;
 use App\Models\HistorialUsuario;
@@ -377,13 +378,7 @@ class TecnicoController extends Controller
      */
     private function parsearCoordenadas(?string $texto): ?array
     {
-        if (! preg_match('/^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$/', (string) $texto, $m)) {
-            return null;
-        }
-
-        [$lat, $lng] = [(float) $m[1], (float) $m[2]];
-
-        return abs($lat) <= 90 && abs($lng) <= 180 ? [$lat, $lng] : null;
+        return Coordenadas::parsear($texto);
     }
 
     /**
