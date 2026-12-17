@@ -35,17 +35,18 @@
             <div class="bs-encabezado">
                 <div>
                     <h1 class="bs-titulo">{{ $base->nombre }}</h1>
-                    @if ($base->coordenadas)
+                    {{-- Ubicación y notas: ocultas mientras config('bases.ubicacion_y_notas') sea false --}}
+                    @if (config('bases.ubicacion_y_notas') && $base->coordenadas)
                         <p class="bs-sub">
                             <a href="https://www.google.com/maps?q={{ $base->coordenadas }}" target="_blank" rel="noopener">Ver ubicación en el mapa</a>
                         </p>
                     @endif
-                    @if ($base->notas)
+                    @if (config('bases.ubicacion_y_notas') && $base->notas)
                         <p class="bs-notas">{{ $base->notas }}</p>
                     @endif
                 </div>
                 <div class="bs-botones" x-show="!editandoBase">
-                    <button type="button" class="btn btn-outline-secondary" x-on:click="editandoBase = true; $nextTick(() => $refs.nombre.focus())">Editar datos</button>
+                    <button type="button" class="btn btn-outline-secondary" x-on:click="editandoBase = true; $nextTick(() => $refs.nombre.focus())">{{ config('bases.ubicacion_y_notas') ? 'Editar datos' : 'Cambiar nombre' }}</button>
                     <button type="button" class="btn btn-outline-danger"
                             x-on:click="eliminar(@js(route('tecnico.bases.destroy', $base)), @js('¿Eliminar la base ' . $base->nombre . '?'), 'Se borran también sus equipos y sus fotos. Esto no se puede deshacer.', 'Sí, eliminar base')">Eliminar base</button>
                 </div>

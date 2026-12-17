@@ -44,29 +44,78 @@ class TecnicoBasesTest extends TestCase
         $this->get(route('tecnico.bases.index'))->assertStatus(403);
     }
 
-    public function test_agregar_una_base_normaliza_la_ubicacion_y_no_repite_nombres(): void
+    public function test_ubicacion_y_notas_estan_ocultas_y_lo_guardado_no_se_toca(): void
     {
         $tecnico = $this->tecnico();
 
         $this->actingAs($tecnico)
-            ->post(route('tecnico.bases.store'), ['nombre' => '  Cerro del Gallo ', 'coordenadas' => '21.2981944 ,  -100.5266667', 'notas' => 'Llave con Juan'])
+            ->get(route('tecnico.bases.index'))
+            ->assertSee('placeholder="Ej. Saverio"', false)
+            ->assertDontSee('Cerro del Gallo')
+            ->assertDontSee('name="coordenadas"', false)
+            ->assertDontSee('name="notas"', false);
+
+        $this->actingAs($tecnico)
+            ->post(route('tecnico.bases.store'), ['nombre' => '  Saverio ', 'coordenadas' => 'no se lee', 'notas' => 'tampoco'])
             ->assertSessionHasNoErrors()
             ->assertRedirect(route('tecnico.bases.show', Base::first()));
 
         $base = Base::first();
-        $this->assertSame('Cerro del Gallo', $base->nombre);
-        $this->assertSame('21.298194,-100.526667', $base->coordenadas);
+        $this->assertSame(['Saverio', null, null], [$base->nombre, $base->coordenadas, $base->notas]);
+
+        // Una base con ubicación y notas de antes: no se muestran y cambiar el nombre no las borra
+        $base->forceFill(['coordenadas' => '21.298194,-100.526667', 'notas' => 'Llave con Juan'])->save();
+        $this->actingAs($tecnico)
+            ->get(route('tecnico.bases.show', $base))
+            ->assertSee('Cambiar nombre')
+            ->assertDontSee('Editar datos')
+            ->assertDontSee('Ver ubicación en el mapa')
+            ->assertDontSee('Llave con Juan');
 
         $this->actingAs($tecnico)
             ->from(route('tecnico.bases.index'))
-            ->post(route('tecnico.bases.store'), ['nombre' => 'Cerro del Gallo', 'coordenadas' => 'por el cerro'])
-            ->assertSessionHasErrorsIn('base', ['nombre', 'coordenadas']);
+            ->post(route('tecnico.bases.store'), ['nombre' => 'Saverio'])
+            ->assertSessionHasErrorsIn('base', ['nombre']);
 
         $this->actingAs($tecnico)
-            ->put(route('tecnico.bases.update', $base), ['nombre' => 'Cerro del Gallo', 'coordenadas' => '', 'notas' => ''])
+            ->put(route('tecnico.bases.update', $base), ['nombre' => 'Saverio Norte'])
             ->assertSessionHasNoErrors();
-        $this->assertNull($base->refresh()->coordenadas);
+        $base->refresh();
+        $this->assertSame(['Saverio Norte', '21.298194,-100.526667', 'Llave con Juan'], [$base->nombre, $base->coordenadas, $base->notas]);
         $this->assertSame(1, Base::count());
+    }
+
+    public function test_si_se_vuelven_a_pedir_ubicacion_y_notas_funcionan(): void
+    {
+        config(['bases.ubicacion_y_notas' => true]);
+        $tecnico = $this->tecnico();
+
+        $this->actingAs($tecnico)
+            ->get(route('tecnico.bases.index'))
+            ->assertSee('name="coordenadas"', false)
+            ->assertSee('name="notas"', false);
+
+        $this->actingAs($tecnico)
+            ->post(route('tecnico.bases.store'), ['nombre' => 'Saverio', 'coordenadas' => '21.2981944 ,  -100.5266667', 'notas' => 'Llave con Juan'])
+            ->assertSessionHasNoErrors();
+
+        $base = Base::first();
+        $this->assertSame(['21.298194,-100.526667', 'Llave con Juan'], [$base->coordenadas, $base->notas]);
+
+        $this->actingAs($tecnico)
+            ->get(route('tecnico.bases.show', $base))
+            ->assertSee('Editar datos')
+            ->assertSee('Ver ubicación en el mapa')
+            ->assertSee('Llave con Juan');
+
+        $this->actingAs($tecnico)
+            ->post(route('tecnico.bases.store'), ['nombre' => 'Otra', 'coordenadas' => 'por el cerro'])
+            ->assertSessionHasErrorsIn('base', ['coordenadas']);
+
+        $this->actingAs($tecnico)
+            ->put(route('tecnico.bases.update', $base), ['nombre' => 'Saverio', 'coordenadas' => '', 'notas' => ''])
+            ->assertSessionHasNoErrors();
+        $this->assertSame([null, null], [$base->refresh()->coordenadas, $base->notas]);
     }
 
     public function test_equipos_se_agregan_editan_y_quitan_y_se_resumen_por_tipo(): void

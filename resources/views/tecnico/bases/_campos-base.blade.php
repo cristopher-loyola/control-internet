@@ -1,14 +1,16 @@
-{{-- Nombre, ubicación y notas de una base: al agregarla (Bases) y al editarla (página de la base) --}}
+{{-- Nombre, ubicación y notas de una base: al agregarla (Bases) y al editarla (página de la base).
+     Ubicación y notas están ocultas mientras config('bases.ubicacion_y_notas') sea false. --}}
 @php($valor = fn ($campo) => $errors->base->any() ? old($campo) : ($base?->{$campo} ?? ''))
 <div class="bs-campos-base">
     <div class="bs-campo">
         <label for="base-nombre" class="bs-label">Nombre</label>
         <input type="text" id="base-nombre" name="nombre" value="{{ $valor('nombre') }}" x-ref="nombre" maxlength="120" autocomplete="off" required
-               class="form-control @if ($errors->base->has('nombre')) is-invalid @endif" placeholder="Ej. Cerro del Gallo">
+               class="form-control @if ($errors->base->has('nombre')) is-invalid @endif" placeholder="Ej. Saverio">
         @if ($errors->base->has('nombre'))
             <div class="invalid-feedback">{{ $errors->base->first('nombre') }}</div>
         @endif
     </div>
+    @if (config('bases.ubicacion_y_notas'))
     <div class="bs-campo">
         <label for="base-coordenadas" class="bs-label">Ubicación <span class="bs-opcional">opcional</span></label>
         <input type="text" id="base-coordenadas" name="coordenadas" value="{{ $errors->base->any() ? old('coordenadas') : str_replace(',', ', ', (string) $base?->coordenadas) }}" autocomplete="off" spellcheck="false"
@@ -27,4 +29,5 @@
             <div class="invalid-feedback">{{ $errors->base->first('notas') }}</div>
         @endif
     </div>
+    @endif
 </div>

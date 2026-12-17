@@ -142,18 +142,22 @@ class BasesController extends Controller
             'coordenadas' => trim((string) $request->input('coordenadas')),
         ]);
 
-        $datos = $request->validateWithBag('base', [
-            'nombre' => ['required', 'string', 'max:120', Rule::unique('bases', 'nombre')->ignore($base?->id)],
+        $reglas = ['nombre' => ['required', 'string', 'max:120', Rule::unique('bases', 'nombre')->ignore($base?->id)]];
+        $mensajes = ['nombre.required' => 'Escribe el nombre de la base.', 'nombre.unique' => 'Ya hay una base con ese nombre.'];
+
+        // Ubicación y notas ocultas (config/bases.php): solo el nombre; lo ya guardado en ellas no se toca
+        if (! config('bases.ubicacion_y_notas')) {
+            return $request->validateWithBag('base', $reglas, $mensajes);
+        }
+
+        $datos = $request->validateWithBag('base', $reglas + [
             'coordenadas' => ['nullable', 'string', function ($atributo, $valor, $falla) {
                 if (! Coordenadas::parsear($valor)) {
                     $falla('Escribe la ubicación como latitud, longitud (ej. 21.123456, -101.654321).');
                 }
             }],
             'notas' => ['nullable', 'string', 'max:1000'],
-        ], [
-            'nombre.required' => 'Escribe el nombre de la base.',
-            'nombre.unique' => 'Ya hay una base con ese nombre.',
-        ]);
+        ], $mensajes);
 
         $datos += ['notas' => null];
         $coordenadas = $datos['coordenadas'] ? Coordenadas::parsear($datos['coordenadas']) : null;
