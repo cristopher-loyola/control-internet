@@ -48,14 +48,16 @@ class ContratacionesContratosTest extends TestCase
         $this->actingAs($usuario)
             ->get(route('contrataciones.contratos.crear', 'comodato-6-meses'))
             ->assertOk()
-            ->assertSeeInOrder(['DESCRIPCIÓN PAQUETE/OFERTA', 'PLAZO FORZOSO DE:', '6 MESES', 'COMODATO', '$500.00', '591-2022', 'PAGARÉ'])
+            ->assertSeeInOrder(['DESCRIPCIÓN PAQUETE/OFERTA', 'PLAZO FORZOSO DE:', '6 MESES', 'COMODATO', '591-2022', 'PAGARÉ'])
+            ->assertSee('<td colspan="3" x-text="precioTexto"></td>', false)
             ->assertDontSee('INCISO')
             ->assertSee('images/contratos/qr-pagare.png', false);
 
         $this->actingAs($usuario)
             ->get(route('contrataciones.contratos.crear', 'comodato-20mb-comunidad'))
             ->assertOk()
-            ->assertSeeInOrder(['DESCRIPCIÓN PAQUETE/OFERTA', 'COMODATO', '$600.00', '591-2022', 'PAGARÉ'])
+            ->assertSeeInOrder(['DESCRIPCIÓN PAQUETE/OFERTA', 'COMODATO', '591-2022', 'PAGARÉ'])
+            ->assertSee('<td colspan="3" x-text="precioTexto"></td>', false)
             ->assertDontSee('INCISO');
     }
 
@@ -248,23 +250,18 @@ class ContratacionesContratosTest extends TestCase
         }
     }
 
-    public function test_permanencia_voluntaria_tiene_precio_editable_en_1600(): void
+    public function test_costo_de_instalacion_editable_1600_600_y_500(): void
     {
         $usuario = $this->contrataciones();
 
-        $this->actingAs($usuario)
-            ->get(route('contrataciones.contratos.crear', 'permanencia-antena'))
-            ->assertOk()
-            ->assertSee('<label for="cn-precio">Costo de la instalación</label>', false)
-            ->assertViewHas('datos', fn (array $d) => $d['precio'] === '1600');
-
-        // Comodato: el equipo se presta, sin precio; el costo de instalación es fijo
-        foreach (['comodato-6-meses' => '$500.00', 'comodato-20mb-comunidad' => '$600.00'] as $tipo => $costo) {
+        // Los tres contratos: se edita; la hoja toma lo capturado
+        foreach (['permanencia-antena' => '1600', 'comodato-20mb-comunidad' => '600', 'comodato-6-meses' => '500'] as $tipo => $precio) {
             $this->actingAs($usuario)
                 ->get(route('contrataciones.contratos.crear', $tipo))
                 ->assertOk()
-                ->assertDontSee('cn-precio', false)
-                ->assertSee('<td colspan="3">' . $costo . '</td>', false);
+                ->assertSee('<label for="cn-precio">Costo de la instalación</label>', false)
+                ->assertSee('<tr><td class="b">Costo</td><td colspan="3" x-text="precioTexto"></td></tr>', false)
+                ->assertViewHas('datos', fn (array $d) => $d['precio'] === $precio);
         }
     }
 
@@ -309,7 +306,29 @@ class ContratacionesContratosTest extends TestCase
         $this->actingAs($this->contrataciones())
             ->get(route('contrataciones.contratos.crear', 'comodato-6-meses'))
             ->assertOk()
-            ->assertSeeInOrder($etiquetas(array_diff($orden, ['cn-precio'])), false);
+            ->assertSeeInOrder($etiquetas($orden), false);
+    }
+
+    public function test_alambrico_tiene_sus_propios_folios_de_fibra(): void
+    {
+        $usuario = $this->contrataciones();
+        $folios = fn (array $c) => array_map(fn ($p) => $p['folio'], array_filter($c['paquetes'], fn ($p) => $p['red'] === 'fibra'));
+
+        // Alámbrico: FO30, FO50, FO70 y FO100; cuota y megas no cambian
+        $this->actingAs($usuario)
+            ->get(route('contrataciones.contratos.crear', 'comodato-6-meses'))
+            ->assertOk()
+            ->assertSee('FOLIO IFT:<br><span x-text="paquete.folio"></span>', false)
+            ->assertSee('FCS20 · 30 Mb · $300 al mes')
+            ->assertViewHas('catalogo', fn (array $c) => $folios($c) === ['FCS20' => '1344075', 'FCS30' => '1344077', 'FCS40' => '1344078', 'FCS50' => '1344079']);
+
+        // Comunidad y Permanencia voluntaria siguen con los folios de la tabla
+        foreach (['comodato-20mb-comunidad', 'permanencia-antena'] as $tipo) {
+            $this->actingAs($usuario)
+                ->get(route('contrataciones.contratos.crear', $tipo))
+                ->assertOk()
+                ->assertViewHas('catalogo', fn (array $c) => $folios($c) === ['FCS20' => '665110', 'FCS30' => '665113', 'FCS40' => '665117', 'FCS50' => '665118']);
+        }
     }
 
     public function test_en_comunidad_la_fibra_es_de_20_30_40_y_50_megas(): void

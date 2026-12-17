@@ -29,9 +29,11 @@ class ContratosController extends Controller
             $catalogo['paquetes'] = array_filter($catalogo['paquetes'], fn (array $p) => in_array($p['red'], $redes, true));
             $catalogo['redes'] = array_intersect_key($catalogo['redes'], array_flip($redes));
         }
-        // Megas de descarga propios del tipo (Comunidad); los demás datos del paquete no cambian
-        foreach ($contrato['descarga'] ?? [] as $codigo => $megas) {
-            $catalogo['paquetes'][$codigo]['descarga'] = $megas;
+        // Megas de descarga (Comunidad) y folio IFT (Alámbrico) propios del tipo; lo demás del paquete no cambia
+        foreach (['descarga', 'folio'] as $dato) {
+            foreach ($contrato[$dato] ?? [] as $codigo => $valor) {
+                $catalogo['paquetes'][$codigo][$dato] = $valor;
+            }
         }
         $red = $catalogo['redes'][$catalogo['paquetes'][$contrato['paquete']]['red']];
 

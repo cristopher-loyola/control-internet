@@ -121,7 +121,8 @@ return [
         'comodato-20mb-comunidad' => array_merge($comodato, [
             'nombre' => 'Comunidad', // es un comodato; en la lista sale como Comunidad
             'detalle' => 'Comodato',
-            'costo' => '$600.00',
+            'costo_instalacion' => '600', // valor inicial; se edita en el formulario
+            'costo' => null,
             // En comunidad la fibra da otros megas de descarga (la cuota, folio y subida son los del paquete)
             'descarga' => ['FCS20' => 20, 'FCS30' => 30, 'FCS40' => 40, 'FCS50' => 50],
         ]),
@@ -129,7 +130,10 @@ return [
         'comodato-6-meses' => array_merge($comodato, [
             'nombre' => 'Alámbrico', // es un comodato; en la lista sale como Alámbrico
             'detalle' => 'Contrato de 6 meses',
-            'costo' => '$500.00',
+            'costo_instalacion' => '500', // valor inicial; se edita en el formulario
+            'costo' => null,
+            // Folio IFT propio de Alámbrico (FO30, FO50, FO70, FO100); cuota y megas son los del paquete
+            'folio' => ['FCS20' => '1344075', 'FCS30' => '1344077', 'FCS40' => '1344078', 'FCS50' => '1344079'],
         ]),
     ],
 ];

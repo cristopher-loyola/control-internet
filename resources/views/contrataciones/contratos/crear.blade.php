@@ -528,7 +528,7 @@
                             {{-- Una sola fecha: la del contrato es también la de instalación, del pagaré y de las firmas --}}
                             <div class="cn-campo m a4"><label for="cn-fecha">Fecha</label><input id="cn-fecha" type="date" x-model="f.fecha"></div>
                             @if ($contrato['costo_instalacion'])
-                                {{-- Costo de la instalación editable (permanencia voluntaria); compra-venta queda fija --}}
+                                {{-- Costo de la instalación editable (permanencia voluntaria, comunidad y alámbrico); compra-venta queda fija --}}
                                 <div class="cn-campo m a4"><label for="cn-precio">Costo de la instalación</label>
                                     <input id="cn-precio" type="text" inputmode="decimal" x-model="f.precio" autocomplete="off">
                                 </div>
