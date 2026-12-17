@@ -72,6 +72,9 @@ class ContratacionesController extends Controller
             });
         }
 
+        // Filtro por dirección (domicilio, comunidad o zona), igual que en Soporte Técnico
+        $query->filtroDireccion($request->input('dir'));
+
         // Paginado (como Admin y Soporte): con todos los clientes de golpe la lista pesaba mucho
         // en celular y el semáforo tendría que calcular el adeudo de miles de clientes.
         $clientes = $query->orderBy('numero_servicio', 'asc')->paginate(50)->withQueryString();
@@ -84,7 +87,7 @@ class ContratacionesController extends Controller
             $c->punto_pago = $morosidadService->puntoPago($c, $adeudo, $hoy->format('Y-m'), $hoy->day);
         }
 
-        // Sugerencias para el campo Dirección al registrar un cliente
+        // Sugerencias para el filtro de dirección y para el campo Dirección al registrar un cliente
         $direcciones = Usuario::sugerenciasDireccion();
 
         return view('contrataciones.clientes.index', compact('clientes', 'q', 'tec', 'fodMax', 'direcciones'));

@@ -96,8 +96,9 @@
                !important u otros valores y pisan a Tailwind. */
             #contr-clientes { padding: 1rem; }
             #contr-clientes .cc-barra { display: flex; flex-direction: column; gap: .75rem; margin-bottom: 1rem; }
-            #contr-clientes .cc-buscar { display: grid; grid-template-columns: 1fr auto auto; gap: .5rem; margin: 0; }
-            #contr-clientes .cc-buscar .cc-q { grid-column: 1 / -1; }
+            #contr-clientes .cc-buscar { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; margin: 0; }
+            #contr-clientes .cc-botones { display: flex; gap: .5rem; }
+            #contr-clientes .cc-botones .btn { flex: 1; }
             #contr-clientes .cc-campo { width: 100%; min-height: 2.5rem; border-radius: .5rem; border-color: #d1d5db; }
             #contr-clientes .cc-acciones { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
             #contr-clientes .cc-acciones .btn, #contr-clientes .cc-buscar .btn { min-height: 2.5rem; white-space: nowrap; }
@@ -147,8 +148,8 @@
             #contr-clientes .cc-solo-escritorio { display: none; }
             @media (min-width: 640px) { #contr-clientes { padding: 1.5rem; } }
             @container (min-width: 560px) {
-                #contr-clientes .cc-buscar { grid-template-columns: minmax(0, 1fr) 12rem auto auto; }
-                #contr-clientes .cc-buscar .cc-q { grid-column: auto; }
+                /* Dos renglones: búsqueda | rango, dirección | botones */
+                #contr-clientes .cc-buscar { grid-template-columns: minmax(0, 1fr) 12rem; }
                 #contr-clientes .cc-acciones { display: flex; justify-content: flex-end; }
             }
             @container (min-width: 680px) {
@@ -158,14 +159,16 @@
                 #contr-clientes .cc-solo-movil { display: none !important; }
                 #contr-clientes .cc-solo-escritorio { display: block; }
                 #contr-clientes .cc-barra { flex-direction: row; align-items: center; justify-content: space-between; }
-                #contr-clientes .cc-buscar { display: flex; align-items: center; }
-                #contr-clientes .cc-buscar .cc-q { width: 18rem; }
-                #contr-clientes .cc-buscar .cc-rango { width: 13rem; }
+                /* Un renglón, como en Soporte Técnico: búsqueda y dirección toman el espacio que sobra */
+                #contr-clientes .cc-buscar { display: flex; align-items: center; flex: 1; min-width: 0; }
+                #contr-clientes .cc-buscar .cc-q, #contr-clientes .cc-buscar .cc-dir { flex: 1 1 0; min-width: 0; }
+                #contr-clientes .cc-buscar .cc-rango { width: 13rem; flex: none; }
+                #contr-clientes .cc-botones .btn { flex: none; }
             }
         </style>
 
         @php
-            $hayFiltro = request()->filled('q') || request()->filled('tec');
+            $hayFiltro = request()->filled('q') || request()->filled('tec') || request()->filled('dir');
             // Pago: lo dice el semáforo. Estado: solo se avisa si el servicio no está activado (p. ej. Desactivado).
             $estadoAviso = function ($c) {
                 $nombre = optional($c->estado)->nombre;
@@ -198,10 +201,17 @@
                     <option value="foi" {{ request('tec') === 'foi' ? 'selected' : '' }}>FOI (4800–5400, 5500–5999)</option>
                     <option value="fod" {{ request('tec') === 'fod' ? 'selected' : '' }}>FOD (5401–5499, 6000–{{ $fodMax ?? 7414 }})</option>
                 </select>
-                <button type="submit" class="btn btn-primary btn-sm">Buscar</button>
-                @if ($hayFiltro)
-                    <a href="{{ route('contrataciones.clientes.index') }}" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center">Limpiar</a>
-                @endif
+                {{-- Filtro por dirección (domicilio, comunidad o zona); sugiere las ya capturadas (datalist del registro) --}}
+                <input type="search" name="dir" value="{{ request('dir') }}" list="contrataciones-clientes-direcciones" autocomplete="off"
+                       placeholder="Dirección, comunidad o zona" aria-label="Filtrar por dirección, comunidad o zona"
+                       title="Ej. Pozo Hondo: muestra todos los clientes con esa dirección"
+                       class="form-input cc-campo cc-dir text-sm">
+                <div class="cc-botones">
+                    <button type="submit" class="btn btn-primary btn-sm">Buscar</button>
+                    @if ($hayFiltro)
+                        <a href="{{ route('contrataciones.clientes.index') }}" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center justify-content-center">Limpiar</a>
+                    @endif
+                </div>
             </form>
             <div class="cc-acciones">
                 <button type="button" class="btn btn-primary"

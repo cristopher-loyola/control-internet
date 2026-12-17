@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\CortesController;
+use App\Http\Controllers\Contrataciones\ContratosController;
 use App\Http\Controllers\Tecnico\TecnicoController;
 use Illuminate\Support\Facades\Route;
 
@@ -34,6 +35,13 @@ Route::middleware(['auth', 'role:tecnico'])
         Route::post('/cortes/{id}/update', [CortesController::class, 'updateCorte'])->name('cortes.update');
         Route::post('/cortes/cortadores', [CortesController::class, 'storeCortador'])->name('cortes.cortadores.store');
         Route::delete('/cortes/cortadores/{id}', [CortesController::class, 'destroyCortador'])->name('cortes.cortadores.destroy');
+
+        // Contratos de adhesión: los mismos de Contrataciones (llenar e imprimir). Antes de '/{id}'
+        Route::get('/contratos', [ContratosController::class, 'index'])->name('contratos.index');
+        Route::get('/contratos/nuevo/{tipo}', [ContratosController::class, 'crear'])
+            ->whereIn('tipo', array_keys(config('contratos.tipos')))
+            ->name('contratos.crear');
+
         Route::get('/create', [TecnicoController::class, 'create'])->name('create');
         Route::post('/', [TecnicoController::class, 'store'])->name('store');
         Route::get('/{id}', [TecnicoController::class, 'show'])->name('show');

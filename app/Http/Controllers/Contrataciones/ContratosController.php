@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\View\View;
 
 /**
- * Contratos de adhesión que Contrataciones llena e imprime.
+ * Contratos de adhesión que Contrataciones y Soporte Técnico llenan e imprimen.
  * Son para clientes que todavía no están dados de alta: todo se captura a mano.
  * El texto fijo de cada tipo está en config/contratos.php. No se guarda nada: se imprime.
  */
@@ -14,7 +14,7 @@ class ContratosController extends Controller
 {
     public function index(): View
     {
-        return view('contrataciones.contratos.index', ['tipos' => config('contratos.tipos')]);
+        return view('contrataciones.contratos.index', ['tipos' => config('contratos.tipos'), 'perfil' => $this->perfil()]);
     }
 
     public function crear(string $tipo): View
@@ -57,6 +57,13 @@ class ContratosController extends Controller
             'datos' => $datos,
             'municipios' => $municipios,
             'catalogo' => $catalogo,
+            'perfil' => $this->perfil(),
         ]);
+    }
+
+    /** Perfil desde el que se abre: da el menú (layout) y las rutas de la página. */
+    private function perfil(): string
+    {
+        return request()->routeIs('tecnico.*') ? 'tecnico' : 'contrataciones';
     }
 }

@@ -1,4 +1,5 @@
-<x-app-contrataciones-layout title="Nuevo contrato">
+{{-- Misma página en Contrataciones y en Soporte Técnico: cambia el menú (layout) y las rutas --}}
+<x-dynamic-component :component="'app-' . $perfil . '-layout'" title="Nuevo contrato">
     <x-slot name="header">
         <h2 class="font-semibold text-xl text-white leading-tight">Nuevo contrato</h2>
     </x-slot>
@@ -56,9 +57,11 @@
         /* Vista previa: la hoja mide 8.5in y se escala al ancho disponible */
         #contr-contrato .cn-vista { padding: .75rem; border-radius: .75rem; background: #F3F3F3; overflow: hidden; }
         #contr-contrato .cn-escala { width: fit-content; margin-inline: auto; }
-        /* El panel del layout usa overflow:hidden, que impide que la vista previa se quede fija (sticky) al bajar.
-           clip recorta igual las esquinas sin ese efecto. Solo en esta página. */
+        /* El panel de Contrataciones (overflow:hidden) y el main de Soporte Técnico (overflow-y:auto) impiden
+           que la vista previa se quede fija (sticky) al bajar. clip recorta igual sin ese efecto. Solo en esta página.
+           En Soporte Técnico va con !important porque la clase overflow-y-auto de Bootstrap también lo lleva. */
         .cs-panel:has(#contr-contrato) { overflow: clip; }
+        main:has(#contr-contrato) { overflow: clip !important; }
         /* Dato en el que se está escribiendo, marcado en la hoja (solo en pantalla, no se imprime) */
         @media screen {
             #contr-contrato .ch-foco { outline: 2px solid #f59f00; outline-offset: -2px; }
@@ -397,7 +400,7 @@
 
     <div id="contr-contrato" x-data="contratoForm(@js($datos), @js($tituloImpresion), @js($catalogo))">
         <div class="cn-barra">
-            <a href="{{ route('contrataciones.contratos.index') }}" class="cn-volver">
+            <a href="{{ route($perfil . '.contratos.index') }}" class="cn-volver">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
                 </svg>
@@ -553,4 +556,4 @@
             </div>
         </div>
     </div>
-</x-app-contrataciones-layout>
+</x-dynamic-component>

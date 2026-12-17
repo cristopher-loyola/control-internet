@@ -1,4 +1,5 @@
-<x-app-contrataciones-layout title="Contratos">
+{{-- Misma página en Contrataciones y en Soporte Técnico: cambia el menú (layout) y las rutas --}}
+<x-dynamic-component :component="'app-' . $perfil . '-layout'" title="Contratos">
     <x-slot name="header">
         <h2 class="font-semibold text-xl text-white leading-tight">Contratos</h2>
     </x-slot>
@@ -6,7 +7,8 @@
     {{-- Medidas en CSS propio: Bootstrap pisa p-*, px-* y márgenes --}}
     <style>
         #contr-contratos { padding: 1rem; color: #151615; }
-        #contr-contratos .ct-barra { display: grid; grid-template-columns: minmax(0, 1fr); margin-bottom: 1rem; }
+        #contr-contratos .ct-barra { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; margin-bottom: 1rem; }
+        #contr-contratos .ct-titulo { margin: 0; font-size: 1.25rem; font-weight: 600; color: #111827; }
         #contr-contratos .ct-barra .btn { min-height: 2.5rem; white-space: nowrap; }
         #contr-contratos .ct-vacio { max-width: 28rem; margin: 2rem auto; padding: 2rem 1.25rem; border: 1px dashed #E6E6E6; border-radius: .75rem; text-align: center; }
         #contr-contratos .ct-vacio svg { width: 2rem; height: 2rem; margin: 0 auto .75rem; color: #9ca3af; }
@@ -14,7 +16,8 @@
         #contr-contratos .ct-vacio p { margin: 0; font-size: .875rem; color: #6b7280; }
         @media (min-width: 640px) {
             #contr-contratos { padding: 1.5rem; }
-            #contr-contratos .ct-barra { display: flex; justify-content: flex-end; }
+            #contr-contratos .ct-barra { display: flex; align-items: center; justify-content: flex-end; }
+            #contr-contratos .ct-titulo { margin-right: auto; font-size: 1.5rem; }
         }
 
         /* Modal para elegir el tipo (fuera de #contr-contratos: el modal se dibuja aparte) */
@@ -34,6 +37,10 @@
 
     <div id="contr-contratos">
         <div class="ct-barra">
+            {{-- Soporte Técnico no muestra el encabezado del layout: el título va en la página, como en sus otras secciones --}}
+            @if ($perfil === 'tecnico')
+                <h1 class="ct-titulo">Contratos</h1>
+            @endif
             <button type="button" class="btn btn-primary"
                     x-data x-on:click.prevent="$dispatch('open-modal', 'contratos-nuevo')">
                 Nuevo contrato
@@ -57,7 +64,7 @@
             <ul class="ct-tipos">
                 @foreach ($tipos as $clave => $t)
                     <li>
-                        <a href="{{ route('contrataciones.contratos.crear', $clave) }}" class="ct-tipo">
+                        <a href="{{ route($perfil . '.contratos.crear', $clave) }}" class="ct-tipo">
                             <span class="ct-tipo-texto">
                                 <span class="ct-tipo-nombre">{{ $t['nombre'] }}</span>
                                 <span class="ct-tipo-detalle">{{ $t['detalle'] }}</span>
@@ -75,4 +82,4 @@
             </div>
         </div>
     </x-modal>
-</x-app-contrataciones-layout>
+</x-dynamic-component>
