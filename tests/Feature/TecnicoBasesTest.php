@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Base;
-use App\Models\BaseFoto;
+use App\Models\BaseEquipo;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
- * Soporte Técnico → Bases: inventario de equipos y fotos de cada base.
+ * Soporte Técnico → Estaciones (en el código, "bases"): inventario de equipos, cada uno con foto, ficha y link de compra.
  */
 class TecnicoBasesTest extends TestCase
 {
@@ -201,6 +201,9 @@ class TecnicoBasesTest extends TestCase
         $urlFicha = route('tecnico.bases.equipos.ficha', [$base, $equipo]);
         $this->actingAs($tecnico)
             ->get(route('tecnico.bases.show', $base))
+            // Agregar y editar se hacen en un modal; en la página solo queda el botón
+            ->assertSee('<dialog class="bs-modal" x-ref="modalEquipo"', false)
+            ->assertSee('x-on:click="nuevoEquipo()">Agregar equipo</button>', false)
             ->assertSee('enctype="multipart/form-data" class="bs-form-equipo"', false)
             ->assertSee('name="ficha"', false)
             ->assertSee('name="enlace_compra"', false)
@@ -254,48 +257,70 @@ class TecnicoBasesTest extends TestCase
         $this->assertSame(0, $base->equipos()->count());
     }
 
-    public function test_fotos_se_suben_por_grupo_se_ven_con_sesion_y_se_borran(): void
+    public function test_cada_equipo_lleva_su_foto_y_ya_no_hay_apartado_de_fotos(): void
     {
         Storage::fake('local');
         $tecnico = $this->tecnico();
         $base = Base::create(['nombre' => 'Cerro']);
 
         $this->actingAs($tecnico)
-            ->post(route('tecnico.bases.fotos.store', $base), [
-                'grupo' => 'paneles',
-                'fotos' => [UploadedFile::fake()->image('a.jpg', 800, 600), UploadedFile::fake()->image('b.jpg')],
-            ])
-            ->assertSessionHasNoErrors()
-            ->assertRedirect(route('tecnico.bases.show', $base) . '#fotos')
-            ->assertSessionHas('aviso_base', '2 fotos agregadas a Paneles.');
-
-        $foto = BaseFoto::first();
-        $this->assertSame('paneles', $foto->grupo);
-        $this->assertStringStartsWith('bases/' . $base->id . '/', $foto->ruta);
-        Storage::disk('local')->assertExists($foto->ruta);
-
-        $this->actingAs($tecnico)
             ->get(route('tecnico.bases.show', $base))
-            ->assertSee('src="' . route('tecnico.bases.fotos.ver', [$base, $foto]) . '"', false)
-            ->assertSeeInOrder(['Antena', 'Sin fotos.', 'Paneles', route('tecnico.bases.fotos.ver', [$base, $foto]), 'Baterías', 'Sin fotos.'], false);
+            ->assertSee('name="foto" accept="image/*"', false)
+            ->assertDontSee('id="fotos"', false)
+            ->assertDontSee('Subir fotos');
 
-        $this->actingAs($tecnico)->get(route('tecnico.bases.fotos.ver', [$base, $foto]))->assertOk();
-
-        // No es una foto
         $this->actingAs($tecnico)
-            ->post(route('tecnico.bases.fotos.store', $base), ['grupo' => 'antena', 'fotos' => [UploadedFile::fake()->create('lista.pdf', 10, 'application/pdf')]])
-            ->assertSessionHasErrorsIn('fotos', ['fotos.0']);
+            ->post(route('tecnico.bases.equipos.store', $base), ['tipo' => 'panel', 'descripcion' => '450 W', 'cantidad' => 4, 'foto' => UploadedFile::fake()->image('panel.jpg', 800, 600)])
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('aviso_base', 'Equipo agregado.');
+        $equipo = $base->equipos()->first();
+        $this->assertStringStartsWith('bases/' . $base->id . '/fotos/', $equipo->foto_ruta);
+        Storage::disk('local')->assertExists($equipo->foto_ruta);
 
-        $this->actingAs($tecnico)->delete(route('tecnico.bases.fotos.destroy', [$base, $foto]))->assertRedirect();
-        Storage::disk('local')->assertMissing($foto->ruta);
-        $this->assertSame(1, $base->fotos()->count());
+        // En la lista: miniatura que abre la foto; un equipo sin foto no muestra nada en su lugar
+        $base->equipos()->create(['tipo' => 'bateria', 'cantidad' => 2]);
+        $url = route('tecnico.bases.equipos.foto', [$base, $equipo]);
+        $respuesta = $this->actingAs($tecnico)
+            ->withSession(['aviso_base' => 'Equipo agregado.'])
+            ->get(route('tecnico.bases.show', $base))
+            ->assertSee('<div class="bs-aviso" role="status">Equipo agregado.</div>', false)
+            ->assertSeeInOrder(['class="bs-equipo-foto"', 'src="' . $url . '?v=', '450 W', '4 pzas', 'class="bs-equipo sin-foto"', '2 pzas'], false);
+        $this->assertSame(1, substr_count($respuesta->getContent(), 'class="bs-equipo-foto"'));
+        $this->actingAs($tecnico)->get($url)->assertOk();
 
-        // Eliminar la estación borra sus equipos, sus fotos y la carpeta
+        // Solo imágenes
+        $this->actingAs($tecnico)
+            ->put(route('tecnico.bases.equipos.update', [$base, $equipo]), ['tipo' => 'panel', 'cantidad' => 4, 'foto' => UploadedFile::fake()->create('lista.pdf', 10, 'application/pdf')])
+            ->assertSessionHasErrorsIn('equipo', ['foto']);
+
+        // Otra foto reemplaza la anterior; "quitar_foto" la borra
+        $vieja = $equipo->foto_ruta;
+        $this->actingAs($tecnico)
+            ->put(route('tecnico.bases.equipos.update', [$base, $equipo]), ['tipo' => 'panel', 'cantidad' => 4, 'foto' => UploadedFile::fake()->image('nueva.png')])
+            ->assertSessionHasNoErrors();
+        Storage::disk('local')->assertMissing($vieja);
+        $nueva = $equipo->refresh()->foto_ruta;
+        Storage::disk('local')->assertExists($nueva);
+
+        $this->actingAs($tecnico)
+            ->put(route('tecnico.bases.equipos.update', [$base, $equipo]), ['tipo' => 'panel', 'cantidad' => 4, 'quitar_foto' => '1'])
+            ->assertSessionHasNoErrors();
+        $this->assertNull($equipo->refresh()->foto_ruta);
+        Storage::disk('local')->assertMissing($nueva);
+        $this->actingAs($tecnico)->get($url)->assertNotFound();
+
+        // Quitar el equipo borra su foto; eliminar la estación borra sus equipos y la carpeta
+        $this->actingAs($tecnico)
+            ->put(route('tecnico.bases.equipos.update', [$base, $equipo]), ['tipo' => 'panel', 'cantidad' => 4, 'foto' => UploadedFile::fake()->image('otra.jpg')]);
+        $ruta = $equipo->refresh()->foto_ruta;
+        $this->actingAs($tecnico)->delete(route('tecnico.bases.equipos.destroy', [$base, $equipo]));
+        Storage::disk('local')->assertMissing($ruta);
+
         $base->equipos()->create(['tipo' => 'antena', 'cantidad' => 1]);
         $this->actingAs($tecnico)
             ->delete(route('tecnico.bases.destroy', $base))
             ->assertRedirect(route('tecnico.bases.index'));
-        $this->assertSame([0, 0, 0], [Base::count(), BaseFoto::count(), \App\Models\BaseEquipo::count()]);
+        $this->assertSame([0, 0], [Base::count(), BaseEquipo::count()]);
         $this->assertSame([], Storage::disk('local')->allFiles('bases/' . $base->id));
     }
 }

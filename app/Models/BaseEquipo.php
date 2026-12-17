@@ -27,6 +27,7 @@ class BaseEquipo extends Model
         'enlace_compra', // dónde se compró
         'ficha_ruta', // ficha técnica en el disco local (privado)
         'ficha_nombre', // nombre original de la ficha
+        'foto_ruta', // foto del equipo en el disco local (privado)
     ];
 
     protected $casts = [

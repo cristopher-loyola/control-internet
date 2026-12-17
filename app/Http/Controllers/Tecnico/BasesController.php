@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Tecnico;
 use App\Http\Controllers\Controller;
 use App\Models\Base;
 use App\Models\BaseEquipo;
-use App\Models\BaseFoto;
 use App\Support\Coordenadas;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,7 +14,8 @@ use Illuminate\Validation\Rule;
 
 /**
  * Inventario de estaciones (Soporte Técnico; en el código y la BD se llaman "bases"): equipos
- * (antenas, paneles, controladores, inversores, baterías) y fotos de cada una. Las fotos van al disco local (privado).
+ * (antenas, paneles, controladores, inversores, baterías), cada uno con su foto, ficha técnica y link de compra.
+ * Los archivos van al disco local (privado).
  */
 class BasesController extends Controller
 {
@@ -25,7 +25,6 @@ class BasesController extends Controller
     {
         $bases = Base::query()
             ->with('equipos:id,base_id,tipo,cantidad')
-            ->withCount('fotos')
             ->orderBy('nombre')
             ->get();
 
@@ -37,20 +36,16 @@ class BasesController extends Controller
         $base = Base::create($this->validarBase($request));
 
         return redirect()->route('tecnico.bases.show', $base)
-            ->with('aviso_base', 'Estación agregada. Ahora registra sus equipos y sus fotos.');
+            ->with('aviso_base', 'Estación agregada. Ahora registra sus equipos.');
     }
 
     public function show(Base $base)
     {
-        $base->load([
-            'equipos' => fn ($q) => $q->orderBy('id'),
-            'fotos' => fn ($q) => $q->orderBy('id'),
-        ]);
+        $base->load(['equipos' => fn ($q) => $q->orderBy('id')]);
 
         return view('tecnico.bases.show', [
             'base' => $base,
             'tipos' => BaseEquipo::TIPOS,
-            'grupos' => BaseFoto::GRUPOS,
         ]);
     }
 
@@ -64,7 +59,6 @@ class BasesController extends Controller
     public function destroy(Base $base): RedirectResponse
     {
         Storage::disk(self::DISCO)->deleteDirectory($this->carpeta($base));
-        $base->fotos()->delete();
         $base->equipos()->delete();
         $base->delete();
 
@@ -74,7 +68,7 @@ class BasesController extends Controller
     public function equiposStore(Request $request, Base $base): RedirectResponse
     {
         $equipo = $base->equipos()->make($this->validarEquipo($request));
-        $this->guardarFicha($request, $base, $equipo);
+        $this->guardarArchivos($request, $base, $equipo);
         $equipo->save();
 
         return $this->volver($base, 'equipos', 'Equipo agregado.');
@@ -83,7 +77,7 @@ class BasesController extends Controller
     public function equiposUpdate(Request $request, Base $base, BaseEquipo $equipo): RedirectResponse
     {
         $equipo->fill($this->validarEquipo($request));
-        $this->guardarFicha($request, $base, $equipo);
+        $this->guardarArchivos($request, $base, $equipo);
         $equipo->save();
 
         return $this->volver($base, 'equipos', 'Equipo guardado.');
@@ -91,9 +85,7 @@ class BasesController extends Controller
 
     public function equiposDestroy(Base $base, BaseEquipo $equipo): RedirectResponse
     {
-        if ($equipo->ficha_ruta) {
-            Storage::disk(self::DISCO)->delete($equipo->ficha_ruta);
-        }
+        Storage::disk(self::DISCO)->delete(array_filter([$equipo->ficha_ruta, $equipo->foto_ruta]));
         $equipo->delete();
 
         return $this->volver($base, 'equipos', 'Equipo quitado.');
@@ -102,54 +94,20 @@ class BasesController extends Controller
     /** Ficha técnica del equipo: se abre en el navegador (PDF o imagen) con su nombre original. */
     public function fichaVer(Base $base, BaseEquipo $equipo)
     {
-        $disco = Storage::disk(self::DISCO);
-        abort_unless($equipo->ficha_ruta && $disco->exists($equipo->ficha_ruta), 404);
-
-        return $disco->response($equipo->ficha_ruta, $equipo->ficha_nombre, ['Cache-Control' => 'private, max-age=604800']);
+        return $this->servir($equipo->ficha_ruta, $equipo->ficha_nombre);
     }
 
-    public function fotosStore(Request $request, Base $base): RedirectResponse
+    public function fotoVer(Base $base, BaseEquipo $equipo)
     {
-        $datos = $request->validateWithBag('fotos', [
-            'grupo' => ['required', Rule::in(array_keys(BaseFoto::GRUPOS))],
-            'fotos' => ['required', 'array', 'max:20'],
-            'fotos.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:15360'],
-        ], [
-            'fotos.required' => 'Elige al menos una foto.',
-            'fotos.max' => 'Sube máximo 20 fotos a la vez.',
-            'fotos.*.image' => 'Solo se pueden subir fotos (JPG, PNG o WebP).',
-            'fotos.*.mimes' => 'Solo se pueden subir fotos (JPG, PNG o WebP).',
-            'fotos.*.max' => 'Cada foto puede pesar máximo 15 MB.',
-            'fotos.*.uploaded' => 'Una foto no se pudo subir; puede ser muy pesada. Intenta de nuevo.',
-        ]);
-
-        foreach ($request->file('fotos') as $archivo) {
-            $base->fotos()->create([
-                'grupo' => $datos['grupo'],
-                'ruta' => $archivo->store($this->carpeta($base), self::DISCO),
-            ]);
-        }
-
-        $total = count($request->file('fotos'));
-        $grupo = BaseFoto::GRUPOS[$datos['grupo']];
-
-        return $this->volver($base, 'fotos', $total === 1 ? "Foto agregada a {$grupo}." : "{$total} fotos agregadas a {$grupo}.");
+        return $this->servir($equipo->foto_ruta);
     }
 
-    public function fotosVer(Base $base, BaseFoto $foto)
+    private function servir(?string $ruta, ?string $nombre = null)
     {
         $disco = Storage::disk(self::DISCO);
-        abort_unless($disco->exists($foto->ruta), 404);
+        abort_unless($ruta && $disco->exists($ruta), 404);
 
-        return $disco->response($foto->ruta, null, ['Cache-Control' => 'private, max-age=604800']);
-    }
-
-    public function fotosDestroy(Base $base, BaseFoto $foto): RedirectResponse
-    {
-        Storage::disk(self::DISCO)->delete($foto->ruta);
-        $foto->delete();
-
-        return $this->volver($base, 'fotos', 'Foto eliminada.');
+        return $disco->response($ruta, $nombre, ['Cache-Control' => 'private, max-age=604800']);
     }
 
     private function validarBase(Request $request, ?Base $base = null): array
@@ -199,6 +157,7 @@ class BasesController extends Controller
             'notas' => ['nullable', 'string', 'max:255'],
             'enlace_compra' => ['nullable', 'url:http,https', 'max:500'],
             'ficha' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,webp,doc,docx,xls,xlsx', 'max:20480'],
+            'foto' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:15360'],
         ], [
             'tipo.required' => 'Elige qué equipo es.',
             'cantidad.required' => 'Escribe cuántos hay.',
@@ -207,6 +166,10 @@ class BasesController extends Controller
             'ficha.mimes' => 'La ficha técnica debe ser PDF, imagen, Word o Excel.',
             'ficha.max' => 'La ficha técnica puede pesar máximo 20 MB.',
             'ficha.uploaded' => 'La ficha técnica no se pudo subir; puede ser muy pesada. Intenta de nuevo.',
+            'foto.image' => 'La foto debe ser JPG, PNG o WebP.',
+            'foto.mimes' => 'La foto debe ser JPG, PNG o WebP.',
+            'foto.max' => 'La foto puede pesar máximo 15 MB.',
+            'foto.uploaded' => 'La foto no se pudo subir; puede ser muy pesada. Intenta de nuevo.',
         ]);
 
         // Campo opcional que no llega = vacío (al editar no se queda el valor anterior)
@@ -217,20 +180,23 @@ class BasesController extends Controller
         ];
     }
 
-    /** Ficha nueva reemplaza la anterior; "quitar_ficha" la borra. */
-    private function guardarFicha(Request $request, Base $base, BaseEquipo $equipo): void
+    /** Ficha y foto: una nueva reemplaza la anterior; "quitar_ficha" / "quitar_foto" la borran. */
+    private function guardarArchivos(Request $request, Base $base, BaseEquipo $equipo): void
     {
-        $nueva = $request->file('ficha');
-        if (! $nueva && ! $request->boolean('quitar_ficha')) {
-            return;
+        $disco = Storage::disk(self::DISCO);
+
+        $ficha = $request->file('ficha');
+        if ($ficha || $request->boolean('quitar_ficha')) {
+            $disco->delete(array_filter([$equipo->ficha_ruta]));
+            $equipo->ficha_ruta = $ficha?->store($this->carpeta($base) . '/fichas', self::DISCO);
+            $equipo->ficha_nombre = $ficha ? mb_substr($ficha->getClientOriginalName(), 0, 255) : null;
         }
 
-        if ($equipo->ficha_ruta) {
-            Storage::disk(self::DISCO)->delete($equipo->ficha_ruta);
+        $foto = $request->file('foto');
+        if ($foto || $request->boolean('quitar_foto')) {
+            $disco->delete(array_filter([$equipo->foto_ruta]));
+            $equipo->foto_ruta = $foto?->store($this->carpeta($base) . '/fotos', self::DISCO);
         }
-
-        $equipo->ficha_ruta = $nueva?->store($this->carpeta($base) . '/fichas', self::DISCO);
-        $equipo->ficha_nombre = $nueva ? mb_substr($nueva->getClientOriginalName(), 0, 255) : null;
     }
 
     private function carpeta(Base $base): string

@@ -5,7 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-/** Base de la red (inventario de Soporte Técnico): sus equipos y sus fotos. */
+/** Estación de la red (en pantalla "Estaciones"; inventario de Soporte Técnico): sus equipos. */
 class Base extends Model
 {
     protected $table = 'bases';
@@ -19,11 +19,6 @@ class Base extends Model
     public function equipos(): HasMany
     {
         return $this->hasMany(BaseEquipo::class);
-    }
-
-    public function fotos(): HasMany
-    {
-        return $this->hasMany(BaseFoto::class);
     }
 
     /**

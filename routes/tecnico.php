@@ -43,7 +43,7 @@ Route::middleware(['auth', 'role:tecnico'])
             ->whereIn('tipo', array_keys(config('contratos.tipos')))
             ->name('contratos.crear');
 
-        // Inventario de estaciones (en el código, "bases"): equipos y fotos de cada una. Antes de '/{id}'
+        // Inventario de estaciones (en el código, "bases"): equipos con foto, ficha y link de compra. Antes de '/{id}'
         Route::controller(BasesController::class)->prefix('estaciones')->name('bases.')->scopeBindings()->group(function () {
             Route::get('/', 'index')->name('index');
             Route::post('/', 'store')->name('store');
@@ -54,9 +54,7 @@ Route::middleware(['auth', 'role:tecnico'])
             Route::put('/{base}/equipos/{equipo}', 'equiposUpdate')->whereNumber(['base', 'equipo'])->name('equipos.update');
             Route::delete('/{base}/equipos/{equipo}', 'equiposDestroy')->whereNumber(['base', 'equipo'])->name('equipos.destroy');
             Route::get('/{base}/equipos/{equipo}/ficha', 'fichaVer')->whereNumber(['base', 'equipo'])->name('equipos.ficha');
-            Route::post('/{base}/fotos', 'fotosStore')->whereNumber('base')->name('fotos.store');
-            Route::get('/{base}/fotos/{foto}', 'fotosVer')->whereNumber(['base', 'foto'])->name('fotos.ver');
-            Route::delete('/{base}/fotos/{foto}', 'fotosDestroy')->whereNumber(['base', 'foto'])->name('fotos.destroy');
+            Route::get('/{base}/equipos/{equipo}/foto', 'fotoVer')->whereNumber(['base', 'equipo'])->name('equipos.foto');
         });
 
         Route::get('/create', [TecnicoController::class, 'create'])->name('create');

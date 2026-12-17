@@ -43,7 +43,6 @@
                             <a href="{{ route('tecnico.bases.show', $b) }}" class="bs-base">
                                 <span class="bs-base-nombre">{{ $b->nombre }}</span>
                                 <span class="bs-base-resumen">{{ $b->resumenEquipos() ?: 'Sin equipos registrados' }}</span>
-                                <span class="bs-base-fotos">{{ $b->fotos_count === 1 ? '1 foto' : $b->fotos_count . ' fotos' }}</span>
                             </a>
                         </li>
                     @endforeach
