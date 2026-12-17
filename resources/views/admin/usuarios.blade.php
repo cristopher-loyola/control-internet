@@ -160,7 +160,7 @@
 
             <div>
                 <x-input-label for="create_email" value="Email" />
-                <x-text-input id="create_email" name="email" type="email" class="mt-1 block w-full" required />
+                <x-text-input id="create_email" name="email" type="text" class="mt-1 block w-full" required autocapitalize="none" spellcheck="false" />
             </div>
 
             <div>
@@ -207,7 +207,7 @@
 
             <div>
                 <x-input-label for="edit_email" value="Email" />
-                <x-text-input id="edit_email" name="email" type="email" class="mt-1 block w-full" x-model="edit.email" required />
+                <x-text-input id="edit_email" name="email" type="text" class="mt-1 block w-full" x-model="edit.email" required autocapitalize="none" spellcheck="false" />
             </div>
 
             <div>

@@ -57,10 +57,10 @@
                         <x-text-input
                             id="email"
                             class="block w-64 mx-auto rounded-md border-gray-300 dark:border-gray-700 focus:border-red-500 focus:ring-red-500 dark:bg-gray-800 dark:text-white text-sm py-2 px-3 transition duration-200"
-                            type="email"
+                            type="text"
                             name="email"
                             :value="old('email')"
-                            required autofocus autocomplete="username"
+                            required autofocus autocomplete="username" autocapitalize="none" spellcheck="false"
                             placeholder="Ingrese el usuario"
                         />
                         <x-input-error :messages="$errors->get('email')" class="mt-1 text-[11px]" />

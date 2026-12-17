@@ -21,8 +21,7 @@ class ProfileUpdateRequest extends FormRequest
                 'required',
                 'string',
                 'lowercase',
-                'email',
-                'max:255',
+                'max:255', // sin regla email: puede ser un usuario sin @ (ej. "tecnico")
                 Rule::unique(User::class)->ignore($this->user()->id),
             ],
         ];

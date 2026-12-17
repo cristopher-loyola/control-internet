@@ -2144,7 +2144,7 @@ class AdminController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+            'email' => ['required', 'string', 'max:255', 'unique:users,email'], // con o sin @
             'role' => ['nullable', 'string', \Illuminate\Validation\Rule::in(self::USER_ROLES)],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
@@ -2164,7 +2164,7 @@ class AdminController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', \Illuminate\Validation\Rule::unique('users', 'email')->ignore($user->id)],
+            'email' => ['required', 'string', 'max:255', \Illuminate\Validation\Rule::unique('users', 'email')->ignore($user->id)], // con o sin @
             'role' => ['nullable', 'string', \Illuminate\Validation\Rule::in(self::USER_ROLES)],
             'password' => ['nullable', 'string', 'min:8', 'confirmed'],
         ]);
