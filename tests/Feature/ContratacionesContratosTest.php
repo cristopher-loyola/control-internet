@@ -192,6 +192,29 @@ class ContratacionesContratosTest extends TestCase
             ], false);
     }
 
+    public function test_numero_de_serie_fijo_solo_en_permanencia_voluntaria(): void
+    {
+        $usuario = $this->contrataciones();
+
+        // Permanencia voluntaria: serie fija, sin campo para capturarla; la hoja la imprime
+        $this->actingAs($usuario)
+            ->get(route('contrataciones.contratos.crear', 'permanencia-antena'))
+            ->assertOk()
+            ->assertDontSee('cn-serie', false)
+            ->assertSee('<div class="cn-campo m a4"><label for="cn-equipos">', false)
+            ->assertSee('<td class="b c">Número de Serie:</td><td x-text="f.serie"></td>', false)
+            ->assertViewHas('datos', fn (array $d) => $d['serie'] === '2116K245AC424FF3');
+
+        // Comunidad y Alámbrico: la serie se escribe
+        foreach (['comodato-20mb-comunidad', 'comodato-6-meses'] as $tipo) {
+            $this->actingAs($usuario)
+                ->get(route('contrataciones.contratos.crear', $tipo))
+                ->assertOk()
+                ->assertSeeInOrder(['<label for="cn-modelo">', '<label for="cn-serie">Número de serie</label>', '<label for="cn-equipos">'], false)
+                ->assertViewHas('datos', fn (array $d) => $d['serie'] === '');
+        }
+    }
+
     public function test_el_correo_capturado_va_junto_a_correo_electronico_autorizado(): void
     {
         $usuario = $this->contrataciones();
@@ -262,7 +285,7 @@ class ContratacionesContratosTest extends TestCase
     {
         $orden = ['cn-numero', 'cn-nombre', 'cn-paterno', 'cn-materno', 'cn-calle', 'cn-ext', 'cn-int', 'cn-colonia',
             'cn-municipio', 'cn-estado', 'cn-cp', 'cn-telefono', 'cn-whatsapp', 'cn-rfc', 'cn-paquete',
-            'cn-marca', 'cn-modelo', 'cn-serie', 'cn-equipos', 'cn-dom-inst', 'cn-fecha',
+            'cn-marca', 'cn-modelo', 'cn-equipos', 'cn-dom-inst', 'cn-fecha',
             'cn-precio', 'cn-correo'];
         $etiquetas = fn (array $ids) => array_map(fn ($id) => '<label for="' . $id . '">', $ids);
 

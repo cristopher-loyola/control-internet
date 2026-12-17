@@ -488,12 +488,15 @@
                         </div>
                     </fieldset>
 
+                    {{-- Permanencia voluntaria: número de serie fijo (no se captura); quedan 3 campos por renglón --}}
+                    @php($serieFija = filled($contrato['serie'] ?? null))
+                    @php($ancho = $serieFija ? 'a4' : 'a3')
                     <fieldset>
                         <legend>Equipo</legend>
                         <div class="cn-campos">
-                            <div class="cn-campo m a3"><label for="cn-marca">Marca</label><input id="cn-marca" type="text" x-model="f.marca"></div>
+                            <div class="cn-campo m {{ $ancho }}"><label for="cn-marca">Marca</label><input id="cn-marca" type="text" x-model="f.marca"></div>
                             {{-- Red con varios modelos (antena, permanencia voluntaria): lista con una opción en blanco; con uno (fibra): se escribe --}}
-                            <div class="cn-campo m a3"><label for="cn-modelo">Modelo</label>
+                            <div class="cn-campo m {{ $ancho }}"><label for="cn-modelo">Modelo</label>
                                 @foreach ($catalogo['redes'] as $clave => $red)
                                     <template x-if="paquete.red === @js($clave)">
                                         @if (count($red['modelos']) > 1)
@@ -508,8 +511,10 @@
                                     </template>
                                 @endforeach
                             </div>
-                            <div class="cn-campo m a3"><label for="cn-serie">Número de serie</label><input id="cn-serie" type="text" x-model="f.serie" autocapitalize="characters"></div>
-                            <div class="cn-campo m a3"><label for="cn-equipos">Número de equipos</label><input id="cn-equipos" type="text" x-model="f.equipos"></div>
+                            @unless ($serieFija)
+                                <div class="cn-campo m a3"><label for="cn-serie">Número de serie</label><input id="cn-serie" type="text" x-model="f.serie" autocapitalize="characters"></div>
+                            @endunless
+                            <div class="cn-campo m {{ $ancho }}"><label for="cn-equipos">Número de equipos</label><input id="cn-equipos" type="text" x-model="f.equipos"></div>
                         </div>
                     </fieldset>
 

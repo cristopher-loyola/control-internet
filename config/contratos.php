@@ -106,6 +106,7 @@ return [
             'penalidad' => null,
             'equipo_entrega' => 'COMPRA-VENTA',
             'numero_equipos' => 'Uno',
+            'serie' => '2116K245AC424FF3', // número de serie fijo: no se captura
             'compra_venta' => '$1900.00', // cantidad a pagar por el equipo: siempre la misma
             'costo_instalacion' => '1600', // valor inicial; se edita en el formulario
             'costo' => null,
