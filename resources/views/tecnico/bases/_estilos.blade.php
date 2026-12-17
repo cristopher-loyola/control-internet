@@ -47,16 +47,20 @@
     /* Equipos */
     #bases-view .bs-form-equipo { display: grid; gap: 0.75rem; margin-bottom: 1rem; padding-bottom: 1rem; border-bottom: 1px solid #f3f4f6;
                                   grid-template-columns: minmax(0, 1fr) 6rem;
-                                  grid-template-areas: "editando editando" "tipo cantidad" "descripcion descripcion" "notas notas" "botones botones"; }
+                                  grid-template-areas: "editando editando" "tipo cantidad" "descripcion descripcion" "notas notas" "ficha ficha" "enlace enlace" "botones botones"; }
     #bases-view .bs-eq-editando { grid-area: editando; margin: 0; font-size: 0.8125rem; font-weight: 500; color: #b45309; }
     #bases-view .bs-eq-tipo { grid-area: tipo; }
     #bases-view .bs-eq-cantidad { grid-area: cantidad; }
     #bases-view .bs-eq-descripcion { grid-area: descripcion; }
     #bases-view .bs-eq-notas { grid-area: notas; }
+    #bases-view .bs-eq-ficha { grid-area: ficha; }
+    #bases-view .bs-eq-enlace { grid-area: enlace; }
+    #bases-view .bs-ficha-actual { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; margin-top: 0.375rem; font-size: 0.8125rem; color: #4b5563; overflow-wrap: anywhere; }
+    #bases-view .bs-quitar-ficha { display: inline-flex; align-items: center; gap: 0.25rem; color: #b91c1c; cursor: pointer; }
     #bases-view .bs-eq-botones { grid-area: botones; display: flex; gap: 0.5rem; align-items: flex-end; }
     @media (min-width: 992px) {
         #bases-view .bs-form-equipo { grid-template-columns: 11rem minmax(0, 1.3fr) 6rem minmax(0, 1fr) auto; align-items: start;
-                                      grid-template-areas: "editando editando editando editando editando" "tipo descripcion cantidad notas botones"; }
+                                      grid-template-areas: "editando editando editando editando editando" "tipo descripcion cantidad notas notas" "ficha ficha enlace enlace botones"; }
         #bases-view .bs-eq-botones { padding-top: 1.75rem; }
     }
     #bases-view .bs-grupo + .bs-grupo { margin-top: 1rem; }
@@ -69,6 +73,8 @@
     #bases-view .bs-equipo-nombre { display: block; font-size: 0.9375rem; overflow-wrap: anywhere; }
     #bases-view .bs-equipo-nombre.vacio { color: #9ca3af; font-style: italic; }
     #bases-view .bs-equipo-notas { display: block; font-size: 0.8125rem; color: #6b7280; overflow-wrap: anywhere; }
+    #bases-view .bs-equipo-enlaces { display: flex; flex-wrap: wrap; gap: 0.125rem 1rem; margin-top: 0.125rem; font-size: 0.8125rem; }
+    #bases-view .bs-equipo-enlaces a { color: #2563eb; overflow-wrap: anywhere; }
     #bases-view .bs-equipo-cantidad { flex: none; font-size: 0.875rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
     #bases-view .bs-acciones { display: flex; flex: none; gap: 0.25rem; }
     #bases-view .bs-boton-texto { min-height: 2.25rem; padding: 0.25rem 0.5rem; border: 0; border-radius: 0.375rem; background: none; font-size: 0.8125rem; color: #2563eb; }

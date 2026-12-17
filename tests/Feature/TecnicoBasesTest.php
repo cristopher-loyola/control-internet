@@ -29,8 +29,13 @@ class TecnicoBasesTest extends TestCase
             ->assertOk()
             ->assertSeeInOrder([route('tecnico.contratos.index'), route('tecnico.bases.index'), route('tecnico.cortes.index')], false)
             ->assertSee('aria-current="page"', false)
-            ->assertSee('Aún no hay bases.')
-            ->assertSee('Agregar base');
+            // En pantalla se llaman "Estaciones" (en el código y la BD, "bases")
+            ->assertSee('/tecnico/estaciones', false)
+            ->assertSeeInOrder(['<span class="sb-label">Estaciones</span>', '<h1 class="bs-titulo">Estaciones</h1>'], false)
+            ->assertSee('Aún no hay estaciones.')
+            ->assertSee('Agregar estación')
+            ->assertDontSee('Bases')
+            ->assertDontSee('Agregar base');
     }
 
     public function test_solo_soporte_tecnico_entra_a_bases(): void
@@ -140,6 +145,10 @@ class TecnicoBasesTest extends TestCase
             ->get(route('tecnico.bases.show', $base))
             ->assertOk()
             ->assertSeeInOrder(['Antenas', 'LiteBeam 5AC', 'Sector norte', '3 pzas', 'Paneles solares', '450 W', 'Baterías', 'Sin marca ni modelo'])
+            // El formulario de equipos va sin textos de ejemplo
+            ->assertDontSee('x-bind:placeholder', false)
+            ->assertDontSee('IP, sector, capacidad')
+            ->assertDontSee('Ej. Ubiquiti')
             ->assertDontSee('Controladores');
 
         $this->actingAs($tecnico)
@@ -166,6 +175,83 @@ class TecnicoBasesTest extends TestCase
             ->delete(route('tecnico.bases.equipos.destroy', [$base, $antena]))
             ->assertRedirect(route('tecnico.bases.show', $base) . '#equipos');
         $this->assertSame(2, $base->equipos()->count());
+    }
+
+    public function test_cada_equipo_puede_llevar_ficha_tecnica_y_link_de_compra(): void
+    {
+        Storage::fake('local');
+        $tecnico = $this->tecnico();
+        $base = Base::create(['nombre' => 'Saverio']);
+
+        // Link sin https:// también vale; la ficha se guarda privada en la carpeta de la estación
+        $this->actingAs($tecnico)
+            ->post(route('tecnico.bases.equipos.store', $base), [
+                'tipo' => 'inversor', 'descripcion' => '1000 W', 'cantidad' => 1,
+                'enlace_compra' => 'www.mercadolibre.com.mx/inversor-1000w',
+                'ficha' => UploadedFile::fake()->create('Ficha inversor.pdf', 300, 'application/pdf'),
+            ])
+            ->assertSessionHasNoErrors();
+
+        $equipo = $base->equipos()->first();
+        $this->assertSame('https://www.mercadolibre.com.mx/inversor-1000w', $equipo->enlace_compra);
+        $this->assertSame('Ficha inversor.pdf', $equipo->ficha_nombre);
+        $this->assertStringStartsWith('bases/' . $base->id . '/fichas/', $equipo->ficha_ruta);
+        Storage::disk('local')->assertExists($equipo->ficha_ruta);
+
+        $urlFicha = route('tecnico.bases.equipos.ficha', [$base, $equipo]);
+        $this->actingAs($tecnico)
+            ->get(route('tecnico.bases.show', $base))
+            ->assertSee('enctype="multipart/form-data" class="bs-form-equipo"', false)
+            ->assertSee('name="ficha"', false)
+            ->assertSee('name="enlace_compra"', false)
+            ->assertSee('href="' . $urlFicha . '"', false)
+            ->assertSee('href="https://www.mercadolibre.com.mx/inversor-1000w" target="_blank" rel="noopener noreferrer"', false)
+            ->assertSee('Dónde se compró · mercadolibre.com.mx');
+
+        $this->actingAs($tecnico)->get($urlFicha)
+            ->assertOk()
+            ->assertHeader('content-disposition', 'inline; filename="Ficha inversor.pdf"');
+
+        // Editar sin subir otra: la ficha se queda
+        $this->actingAs($tecnico)
+            ->put(route('tecnico.bases.equipos.update', [$base, $equipo]), ['tipo' => 'inversor', 'cantidad' => 2, 'enlace_compra' => ''])
+            ->assertSessionHasNoErrors();
+        $anterior = $equipo->ficha_ruta;
+        $equipo->refresh();
+        $this->assertSame([2, null, $anterior], [$equipo->cantidad, $equipo->enlace_compra, $equipo->ficha_ruta]);
+
+        // Subir otra la reemplaza (la anterior se borra)
+        $this->actingAs($tecnico)
+            ->put(route('tecnico.bases.equipos.update', [$base, $equipo]), ['tipo' => 'inversor', 'cantidad' => 2, 'ficha' => UploadedFile::fake()->image('ficha.png')])
+            ->assertSessionHasNoErrors();
+        Storage::disk('local')->assertMissing($anterior);
+        $this->assertSame('ficha.png', $equipo->refresh()->ficha_nombre);
+        Storage::disk('local')->assertExists($equipo->ficha_ruta);
+
+        // "Quitarla"
+        $actual = $equipo->ficha_ruta;
+        $this->actingAs($tecnico)
+            ->put(route('tecnico.bases.equipos.update', [$base, $equipo]), ['tipo' => 'inversor', 'cantidad' => 2, 'quitar_ficha' => '1'])
+            ->assertSessionHasNoErrors();
+        Storage::disk('local')->assertMissing($actual);
+        $this->assertSame([null, null], [$equipo->refresh()->ficha_ruta, $equipo->ficha_nombre]);
+        $this->actingAs($tecnico)->get($urlFicha)->assertNotFound();
+
+        // Link que no es página y archivo que no es ficha
+        $this->actingAs($tecnico)
+            ->post(route('tecnico.bases.equipos.store', $base), [
+                'tipo' => 'antena', 'cantidad' => 1, 'enlace_compra' => 'javascript:alert(1)',
+                'ficha' => UploadedFile::fake()->create('virus.exe', 10, 'application/x-msdownload'),
+            ])
+            ->assertSessionHasErrorsIn('equipo', ['enlace_compra', 'ficha']);
+
+        // Quitar el equipo borra su ficha
+        $this->actingAs($tecnico)
+            ->put(route('tecnico.bases.equipos.update', [$base, $equipo]), ['tipo' => 'inversor', 'cantidad' => 2, 'ficha' => UploadedFile::fake()->create('f.pdf', 10, 'application/pdf')]);
+        $ruta = $equipo->refresh()->ficha_ruta;
+        $this->actingAs($tecnico)->delete(route('tecnico.bases.equipos.destroy', [$base, $equipo]));
+        Storage::disk('local')->assertMissing($ruta);
+        $this->assertSame(0, $base->equipos()->count());
     }
 
     public function test_fotos_se_suben_por_grupo_se_ven_con_sesion_y_se_borran(): void
@@ -204,7 +290,7 @@ class TecnicoBasesTest extends TestCase
         Storage::disk('local')->assertMissing($foto->ruta);
         $this->assertSame(1, $base->fotos()->count());
 
-        // Eliminar la base borra sus equipos, sus fotos y la carpeta
+        // Eliminar la estación borra sus equipos, sus fotos y la carpeta
         $base->equipos()->create(['tipo' => 'antena', 'cantidad' => 1]);
         $this->actingAs($tecnico)
             ->delete(route('tecnico.bases.destroy', $base))

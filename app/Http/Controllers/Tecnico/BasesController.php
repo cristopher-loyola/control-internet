@@ -9,12 +9,13 @@ use App\Models\BaseFoto;
 use App\Support\Coordenadas;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 /**
- * Inventario de bases (Soporte Técnico): equipos (antenas, paneles, controladores,
- * inversores, baterías) y fotos de cada base. Las fotos van al disco local (privado).
+ * Inventario de estaciones (Soporte Técnico; en el código y la BD se llaman "bases"): equipos
+ * (antenas, paneles, controladores, inversores, baterías) y fotos de cada una. Las fotos van al disco local (privado).
  */
 class BasesController extends Controller
 {
@@ -36,7 +37,7 @@ class BasesController extends Controller
         $base = Base::create($this->validarBase($request));
 
         return redirect()->route('tecnico.bases.show', $base)
-            ->with('aviso_base', 'Base agregada. Ahora registra sus equipos y sus fotos.');
+            ->with('aviso_base', 'Estación agregada. Ahora registra sus equipos y sus fotos.');
     }
 
     public function show(Base $base)
@@ -57,7 +58,7 @@ class BasesController extends Controller
     {
         $base->update($this->validarBase($request, $base));
 
-        return redirect()->route('tecnico.bases.show', $base)->with('aviso_base', 'Datos de la base guardados.');
+        return redirect()->route('tecnico.bases.show', $base)->with('aviso_base', 'Estación guardada.');
     }
 
     public function destroy(Base $base): RedirectResponse
@@ -67,28 +68,44 @@ class BasesController extends Controller
         $base->equipos()->delete();
         $base->delete();
 
-        return redirect()->route('tecnico.bases.index')->with('aviso_base', "Se eliminó la base {$base->nombre}.");
+        return redirect()->route('tecnico.bases.index')->with('aviso_base', "Se eliminó la estación {$base->nombre}.");
     }
 
     public function equiposStore(Request $request, Base $base): RedirectResponse
     {
-        $base->equipos()->create($this->validarEquipo($request));
+        $equipo = $base->equipos()->make($this->validarEquipo($request));
+        $this->guardarFicha($request, $base, $equipo);
+        $equipo->save();
 
         return $this->volver($base, 'equipos', 'Equipo agregado.');
     }
 
     public function equiposUpdate(Request $request, Base $base, BaseEquipo $equipo): RedirectResponse
     {
-        $equipo->update($this->validarEquipo($request));
+        $equipo->fill($this->validarEquipo($request));
+        $this->guardarFicha($request, $base, $equipo);
+        $equipo->save();
 
         return $this->volver($base, 'equipos', 'Equipo guardado.');
     }
 
     public function equiposDestroy(Base $base, BaseEquipo $equipo): RedirectResponse
     {
+        if ($equipo->ficha_ruta) {
+            Storage::disk(self::DISCO)->delete($equipo->ficha_ruta);
+        }
         $equipo->delete();
 
         return $this->volver($base, 'equipos', 'Equipo quitado.');
+    }
+
+    /** Ficha técnica del equipo: se abre en el navegador (PDF o imagen) con su nombre original. */
+    public function fichaVer(Base $base, BaseEquipo $equipo)
+    {
+        $disco = Storage::disk(self::DISCO);
+        abort_unless($equipo->ficha_ruta && $disco->exists($equipo->ficha_ruta), 404);
+
+        return $disco->response($equipo->ficha_ruta, $equipo->ficha_nombre, ['Cache-Control' => 'private, max-age=604800']);
     }
 
     public function fotosStore(Request $request, Base $base): RedirectResponse
@@ -143,7 +160,7 @@ class BasesController extends Controller
         ]);
 
         $reglas = ['nombre' => ['required', 'string', 'max:120', Rule::unique('bases', 'nombre')->ignore($base?->id)]];
-        $mensajes = ['nombre.required' => 'Escribe el nombre de la base.', 'nombre.unique' => 'Ya hay una base con ese nombre.'];
+        $mensajes = ['nombre.required' => 'Escribe el nombre de la estación.', 'nombre.unique' => 'Ya hay una estación con ese nombre.'];
 
         // Ubicación y notas ocultas (config/bases.php): solo el nombre; lo ya guardado en ellas no se toca
         if (! config('bases.ubicacion_y_notas')) {
@@ -168,17 +185,52 @@ class BasesController extends Controller
 
     private function validarEquipo(Request $request): array
     {
-        // Campo opcional que no llega = vacío (al editar no se queda el valor anterior)
-        return $request->validateWithBag('equipo', [
+        // "mercadolibre.com.mx/..." sin https:// también vale
+        $enlace = trim((string) $request->input('enlace_compra'));
+        if ($enlace !== '' && ! preg_match('#^[a-z][a-z0-9+.-]*://#i', $enlace)) {
+            $enlace = 'https://' . $enlace;
+        }
+        $request->merge(['enlace_compra' => $enlace === '' ? null : $enlace]);
+
+        $datos = $request->validateWithBag('equipo', [
             'tipo' => ['required', Rule::in(array_keys(BaseEquipo::TIPOS))],
             'descripcion' => ['nullable', 'string', 'max:150'],
             'cantidad' => ['required', 'integer', 'min:1', 'max:9999'],
             'notas' => ['nullable', 'string', 'max:255'],
+            'enlace_compra' => ['nullable', 'url:http,https', 'max:500'],
+            'ficha' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,webp,doc,docx,xls,xlsx', 'max:20480'],
         ], [
             'tipo.required' => 'Elige qué equipo es.',
             'cantidad.required' => 'Escribe cuántos hay.',
             'cantidad.min' => 'La cantidad debe ser al menos 1.',
-        ]) + ['descripcion' => null, 'notas' => null];
+            'enlace_compra.url' => 'Pega el enlace completo de la página donde se compró.',
+            'ficha.mimes' => 'La ficha técnica debe ser PDF, imagen, Word o Excel.',
+            'ficha.max' => 'La ficha técnica puede pesar máximo 20 MB.',
+            'ficha.uploaded' => 'La ficha técnica no se pudo subir; puede ser muy pesada. Intenta de nuevo.',
+        ]);
+
+        // Campo opcional que no llega = vacío (al editar no se queda el valor anterior)
+        return Arr::only($datos, ['tipo', 'cantidad']) + [
+            'descripcion' => $datos['descripcion'] ?? null,
+            'notas' => $datos['notas'] ?? null,
+            'enlace_compra' => $datos['enlace_compra'] ?? null,
+        ];
+    }
+
+    /** Ficha nueva reemplaza la anterior; "quitar_ficha" la borra. */
+    private function guardarFicha(Request $request, Base $base, BaseEquipo $equipo): void
+    {
+        $nueva = $request->file('ficha');
+        if (! $nueva && ! $request->boolean('quitar_ficha')) {
+            return;
+        }
+
+        if ($equipo->ficha_ruta) {
+            Storage::disk(self::DISCO)->delete($equipo->ficha_ruta);
+        }
+
+        $equipo->ficha_ruta = $nueva?->store($this->carpeta($base) . '/fichas', self::DISCO);
+        $equipo->ficha_nombre = $nueva ? mb_substr($nueva->getClientOriginalName(), 0, 255) : null;
     }
 
     private function carpeta(Base $base): string

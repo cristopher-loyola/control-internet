@@ -1,6 +1,6 @@
-<x-app-tecnico-layout title="Bases">
+<x-app-tecnico-layout title="Estaciones">
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-white leading-tight">Bases</h2>
+        <h2 class="font-semibold text-xl text-white leading-tight">Estaciones</h2>
     </x-slot>
 
     @include('tecnico.bases._estilos')
@@ -10,11 +10,11 @@
 
             <div class="bs-encabezado">
                 <div>
-                    <h1 class="bs-titulo">Bases</h1>
-                    <p class="bs-sub">Inventario de equipos y fotos de cada base.</p>
+                    <h1 class="bs-titulo">Estaciones</h1>
+                    <p class="bs-sub">Inventario de equipos y fotos de cada estación.</p>
                 </div>
                 <button type="button" class="btn btn-success" x-show="!agregando"
-                        x-on:click="agregando = true; $nextTick(() => $refs.nombre.focus())">Agregar base</button>
+                        x-on:click="agregando = true; $nextTick(() => $refs.nombre.focus())">Agregar estación</button>
             </div>
 
             @if (session('aviso_base'))
@@ -26,14 +26,14 @@
                 @csrf
                 @include('tecnico.bases._campos-base', ['base' => null])
                 <div class="bs-acciones-form">
-                    <button type="submit" class="btn btn-success">Agregar base</button>
+                    <button type="submit" class="btn btn-success">Agregar estación</button>
                     <button type="button" class="btn btn-outline-secondary" x-on:click="agregando = false">Cancelar</button>
                 </div>
             </form>
 
             @if ($bases->isEmpty())
                 <div class="bs-vacio" x-show="!agregando">
-                    <p>Aún no hay bases.</p>
+                    <p>Aún no hay estaciones.</p>
                     <p>Agrega la primera para llevar el inventario de sus equipos y sus fotos.</p>
                 </div>
             @else

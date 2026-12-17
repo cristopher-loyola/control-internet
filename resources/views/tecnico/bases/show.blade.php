@@ -1,6 +1,6 @@
-<x-app-tecnico-layout :title="$base->nombre . ' · Bases'">
+<x-app-tecnico-layout :title="$base->nombre . ' · Estaciones'">
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-white leading-tight">Bases</h2>
+        <h2 class="font-semibold text-xl text-white leading-tight">Estaciones</h2>
     </x-slot>
 
     @include('tecnico.bases._estilos')
@@ -13,7 +13,11 @@
             'descripcion' => $hayErrorEquipo ? (string) old('descripcion') : '',
             'cantidad' => $hayErrorEquipo ? old('cantidad', 1) : 1,
             'notas' => $hayErrorEquipo ? (string) old('notas') : '',
+            'enlace_compra' => $hayErrorEquipo ? (string) old('enlace_compra') : '',
+            'quitar_ficha' => $hayErrorEquipo && old('quitar_ficha'),
         ];
+        // Al volver con error editando: la ficha que ya tenía ese equipo
+        $equipoInicial['ficha_nombre'] = $equipoInicial['id'] ? $base->equipos->firstWhere('id', $equipoInicial['id'])?->ficha_nombre : null;
         $equiposPorTipo = $base->equipos->groupBy('tipo');
         $fotosPorGrupo = $base->fotos->groupBy('grupo');
         $resumen = $base->resumenEquipos();
@@ -29,7 +33,7 @@
 
             <a href="{{ route('tecnico.bases.index') }}" class="bs-volver">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
-                Bases
+                Estaciones
             </a>
 
             <div class="bs-encabezado">
@@ -48,7 +52,7 @@
                 <div class="bs-botones" x-show="!editandoBase">
                     <button type="button" class="btn btn-outline-secondary" x-on:click="editandoBase = true; $nextTick(() => $refs.nombre.focus())">{{ config('bases.ubicacion_y_notas') ? 'Editar datos' : 'Cambiar nombre' }}</button>
                     <button type="button" class="btn btn-outline-danger"
-                            x-on:click="eliminar(@js(route('tecnico.bases.destroy', $base)), @js('¿Eliminar la base ' . $base->nombre . '?'), 'Se borran también sus equipos y sus fotos. Esto no se puede deshacer.', 'Sí, eliminar base')">Eliminar base</button>
+                            x-on:click="eliminar(@js(route('tecnico.bases.destroy', $base)), @js('¿Eliminar la estación ' . $base->nombre . '?'), 'Se borran también sus equipos y sus fotos. Esto no se puede deshacer.', 'Sí, eliminar estación')">Eliminar estación</button>
                 </div>
             </div>
 
@@ -56,7 +60,7 @@
                 <div class="bs-aviso" role="status">{{ session('aviso_base') }}</div>
             @endif
 
-            {{-- Datos de la base --}}
+            {{-- Datos de la estación --}}
             <form method="POST" action="{{ route('tecnico.bases.update', $base) }}" class="bs-tarjeta" x-show="editandoBase" x-cloak
                   x-on:keydown.escape="editandoBase = false">
                 @csrf
@@ -77,7 +81,7 @@
                     @endif
                 </div>
 
-                <form method="POST" class="bs-form-equipo" x-ref="formEquipo" x-bind:action="urlEquipo" action="{{ route('tecnico.bases.equipos.store', $base) }}"
+                <form method="POST" enctype="multipart/form-data" class="bs-form-equipo" x-ref="formEquipo" x-bind:action="urlEquipo" action="{{ route('tecnico.bases.equipos.store', $base) }}"
                       x-on:keydown.escape="equipo.id && cancelarEquipo()">
                     @csrf
                     <template x-if="equipo.id">
@@ -109,7 +113,7 @@
                     <div class="bs-campo bs-eq-descripcion">
                         <label for="equipo-descripcion" class="bs-label">Marca y modelo <span class="bs-opcional">opcional</span></label>
                         <input type="text" id="equipo-descripcion" name="descripcion" x-model="equipo.descripcion" x-ref="descripcion" maxlength="150" autocomplete="off"
-                               x-bind:placeholder="ejemplo()" class="form-control @if ($errors->equipo->has('descripcion')) is-invalid @endif">
+                               class="form-control @if ($errors->equipo->has('descripcion')) is-invalid @endif">
                         @if ($errors->equipo->has('descripcion'))
                             <div class="invalid-feedback">{{ $errors->equipo->first('descripcion') }}</div>
                         @endif
@@ -117,9 +121,30 @@
                     <div class="bs-campo bs-eq-notas">
                         <label for="equipo-notas" class="bs-label">Notas <span class="bs-opcional">opcional</span></label>
                         <input type="text" id="equipo-notas" name="notas" x-model="equipo.notas" maxlength="255" autocomplete="off"
-                               placeholder="IP, sector, capacidad…" class="form-control @if ($errors->equipo->has('notas')) is-invalid @endif">
+                               class="form-control @if ($errors->equipo->has('notas')) is-invalid @endif">
                         @if ($errors->equipo->has('notas'))
                             <div class="invalid-feedback">{{ $errors->equipo->first('notas') }}</div>
+                        @endif
+                    </div>
+                    <div class="bs-campo bs-eq-ficha">
+                        <label for="equipo-ficha" class="bs-label">Ficha técnica <span class="bs-opcional">opcional</span></label>
+                        <input type="file" id="equipo-ficha" name="ficha" x-ref="ficha" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx"
+                               class="form-control @if ($errors->equipo->has('ficha')) is-invalid @endif">
+                        @if ($errors->equipo->has('ficha'))
+                            <div class="invalid-feedback">{{ $errors->equipo->first('ficha') }}</div>
+                        @endif
+                        {{-- Editando un equipo que ya tiene ficha: subir otra la reemplaza --}}
+                        <div class="bs-ficha-actual" x-show="equipo.id && equipo.ficha_nombre" x-cloak>
+                            <span>Actual: <span x-text="equipo.ficha_nombre"></span></span>
+                            <label class="bs-quitar-ficha"><input type="checkbox" name="quitar_ficha" value="1" x-model="equipo.quitar_ficha"> Quitarla</label>
+                        </div>
+                    </div>
+                    <div class="bs-campo bs-eq-enlace">
+                        <label for="equipo-enlace" class="bs-label">Link de compra <span class="bs-opcional">opcional</span></label>
+                        <input type="text" id="equipo-enlace" name="enlace_compra" x-model="equipo.enlace_compra" inputmode="url" maxlength="500" autocomplete="off" spellcheck="false"
+                               class="form-control @if ($errors->equipo->has('enlace_compra')) is-invalid @endif">
+                        @if ($errors->equipo->has('enlace_compra'))
+                            <div class="invalid-feedback">{{ $errors->equipo->first('enlace_compra') }}</div>
                         @endif
                     </div>
                     <div class="bs-eq-botones">
@@ -129,7 +154,7 @@
                 </form>
 
                 @if ($base->equipos->isEmpty())
-                    <p class="bs-sin-datos">Aún no hay equipos en esta base.</p>
+                    <p class="bs-sin-datos">Aún no hay equipos en esta estación.</p>
                 @else
                     @foreach ($tipos as $clave => $nombres)
                         @continue(! $equiposPorTipo->has($clave))
@@ -148,11 +173,21 @@
                                             @if ($e->notas)
                                                 <span class="bs-equipo-notas">{{ $e->notas }}</span>
                                             @endif
+                                            @if ($e->ficha_ruta || $e->enlace_compra)
+                                                <span class="bs-equipo-enlaces">
+                                                    @if ($e->ficha_ruta)
+                                                        <a href="{{ route('tecnico.bases.equipos.ficha', [$base, $e]) }}" target="_blank" rel="noopener" title="{{ $e->ficha_nombre }}">Ficha técnica</a>
+                                                    @endif
+                                                    @if ($e->enlace_compra)
+                                                        <a href="{{ $e->enlace_compra }}" target="_blank" rel="noopener noreferrer" title="{{ $e->enlace_compra }}">Dónde se compró{{ $e->sitioCompra() ? ' · ' . $e->sitioCompra() : '' }}</a>
+                                                    @endif
+                                                </span>
+                                            @endif
                                         </div>
                                         <span class="bs-equipo-cantidad">{{ $e->cantidad }} {{ $e->cantidad === 1 ? 'pza' : 'pzas' }}</span>
                                         <div class="bs-acciones">
                                             <button type="button" class="bs-boton-texto"
-                                                    x-on:click="editarEquipo(@js($e->only(['id', 'tipo', 'descripcion', 'cantidad', 'notas'])))">Editar</button>
+                                                    x-on:click="editarEquipo(@js($e->only(['id', 'tipo', 'descripcion', 'cantidad', 'notas', 'enlace_compra', 'ficha_nombre'])))">Editar</button>
                                             <button type="button" class="bs-boton-texto peligro"
                                                     x-on:click="eliminar(@js(route('tecnico.bases.equipos.destroy', [$base, $e])), '¿Quitar este equipo?', @js($nombres[0] . ($e->descripcion ? ' ' . $e->descripcion : '') . '.'), 'Sí, quitar')">Quitar</button>
                                         </div>
@@ -220,15 +255,6 @@
 
     <script>
         function baseVista(inicial) {
-            const EJEMPLOS = {
-                antena: 'Ej. Ubiquiti LiteBeam 5AC',
-                panel: 'Ej. 450 W monocristalino',
-                controlador: 'Ej. MPPT 40 A',
-                inversor: 'Ej. 1000 W onda pura',
-                bateria: 'Ej. 12 V 100 Ah',
-                otro: 'Ej. Switch de 8 puertos',
-            };
-
             // Fotos del celular: se reducen a 1600 px antes de subir (pesan ~300 KB en lugar de varios MB)
             const reducir = async (archivo) => {
                 if (!/^image\/(jpeg|png|webp|heic|heif)$/.test(archivo.type) || !window.createImageBitmap) return archivo;
@@ -256,11 +282,9 @@
                 get urlEquipo() {
                     return this.equipo.id ? inicial.urlEquipos + '/' + this.equipo.id : inicial.urlEquipos;
                 },
-                ejemplo() {
-                    return EJEMPLOS[this.equipo.tipo] || '';
-                },
                 editarEquipo(datos) {
-                    this.equipo = { ...datos, descripcion: datos.descripcion ?? '', notas: datos.notas ?? '' };
+                    this.$refs.ficha.value = '';
+                    this.equipo = { ...datos, descripcion: datos.descripcion ?? '', notas: datos.notas ?? '', enlace_compra: datos.enlace_compra ?? '', quitar_ficha: false };
                     this.$nextTick(() => {
                         this.$refs.formEquipo.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
                         this.$refs.descripcion.focus();
@@ -268,7 +292,8 @@
                 },
                 // Después de agregar uno, el siguiente suele ser del mismo tipo
                 cancelarEquipo() {
-                    this.equipo = { id: null, tipo: this.equipo.tipo, descripcion: '', cantidad: 1, notas: '' };
+                    this.$refs.ficha.value = '';
+                    this.equipo = { id: null, tipo: this.equipo.tipo, descripcion: '', cantidad: 1, notas: '', enlace_compra: '', ficha_nombre: null, quitar_ficha: false };
                 },
                 async eliminar(url, titulo, texto, boton) {
                     const r = await Swal.fire({

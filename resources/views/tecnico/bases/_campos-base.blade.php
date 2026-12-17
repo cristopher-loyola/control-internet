@@ -1,4 +1,4 @@
-{{-- Nombre, ubicación y notas de una base: al agregarla (Bases) y al editarla (página de la base).
+{{-- Nombre, ubicación y notas de una estación: al agregarla (Estaciones) y al editarla (su página).
      Ubicación y notas están ocultas mientras config('bases.ubicacion_y_notas') sea false. --}}
 @php($valor = fn ($campo) => $errors->base->any() ? old($campo) : ($base?->{$campo} ?? ''))
 <div class="bs-campos-base">

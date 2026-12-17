@@ -24,11 +24,22 @@ class BaseEquipo extends Model
         'descripcion', // marca y modelo
         'cantidad',
         'notas',
+        'enlace_compra', // dónde se compró
+        'ficha_ruta', // ficha técnica en el disco local (privado)
+        'ficha_nombre', // nombre original de la ficha
     ];
 
     protected $casts = [
         'cantidad' => 'integer',
     ];
+
+    /** "www.mercadolibre.com.mx/..." → "mercadolibre.com.mx" */
+    public function sitioCompra(): ?string
+    {
+        $host = $this->enlace_compra ? parse_url($this->enlace_compra, PHP_URL_HOST) : null;
+
+        return $host ? preg_replace('/^www\./', '', $host) : null;
+    }
 
     public function base(): BelongsTo
     {
