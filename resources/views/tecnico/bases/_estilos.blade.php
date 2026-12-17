@@ -88,12 +88,14 @@
     #bases-view .bs-grupo + .bs-grupo { margin-top: 1.25rem; }
     #bases-view .bs-grupo-titulo { display: flex; align-items: baseline; gap: 0.5rem; margin: 0 0 0.25rem; font-size: 0.75rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #6b7280; }
     #bases-view .bs-grupo-total { font-weight: 500; color: #9ca3af; text-transform: none; letter-spacing: 0; }
-    #bases-view .bs-equipos { margin: 0; padding: 0; list-style: none; }
+    /* Renglones alternados (gris, blanco, gris…) dentro de un recuadro por grupo */
+    #bases-view .bs-equipos { margin: 0; padding: 0; list-style: none; border: 1px solid #e5e7eb; border-radius: 0.5rem; overflow: hidden; }
     /* Cada equipo: foto · nombre y detalles · cantidad · acciones */
-    #bases-view .bs-equipo { display: grid; align-items: center; column-gap: 0.75rem; margin: 0 -0.5rem; padding: 0.5rem; border-radius: 0.5rem;
+    #bases-view .bs-equipo { display: grid; align-items: center; column-gap: 0.75rem; padding: 0.625rem 0.75rem;
                              grid-template-columns: 2.75rem minmax(0, 1fr) auto; grid-template-areas: "foto info cantidad" "foto acciones acciones"; }
-    #bases-view .bs-equipo + .bs-equipo { box-shadow: inset 0 1px 0 #f3f4f6; }
-    #bases-view .bs-equipo:hover { background: #f9fafb; }
+    #bases-view .bs-equipo:nth-child(odd) { background: #f4f5f7; }
+    #bases-view .bs-equipo + .bs-equipo { border-top: 1px solid #eceef1; }
+    #bases-view .bs-equipo:hover { background: #eceff3; }
     #bases-view .bs-equipo.sin-foto { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "info cantidad" "acciones acciones"; }
     #bases-view .bs-equipo-foto { grid-area: foto; align-self: start; display: block; width: 2.75rem; height: 2.75rem; overflow: hidden; border-radius: 0.375rem; background: #f3f4f6; }
     #bases-view .bs-equipo-foto img { display: block; width: 100%; height: 100%; object-fit: cover; }
