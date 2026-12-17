@@ -204,6 +204,7 @@ class TecnicoController extends Controller
                 'mac' => $datos['mac'],
                 'ip' => $datos['ip'],
                 'coordenadas' => $coordenadas,
+                'coordenadas_nap' => $datos['coordenadas_nap'],
                 // Nombres como texto: se conservan aunque después se quite a alguien de la lista.
                 'instalador' => $instaladores->pluck('nombre')->implode(', '),
                 'registrado_por' => $request->user()->id,
@@ -255,6 +256,7 @@ class TecnicoController extends Controller
                 'mac' => $datos['mac'],
                 'ip' => $datos['ip'],
                 'coordenadas' => $coordenadas,
+                'coordenadas_nap' => $datos['coordenadas_nap'],
                 'instalador' => $nombres->implode(', '),
             ]);
             $instalacion->instaladores()->sync($instaladores->pluck('id'));
@@ -313,6 +315,7 @@ class TecnicoController extends Controller
             'mac' => strlen($macLimpia) === 12 ? implode(':', str_split($macLimpia, 2)) : ($macEscrita ?: null),
             'ip' => trim((string) $request->input('ip')) ?: null,
             'coordenadas' => trim((string) $request->input('coordenadas')) ?: null,
+            'coordenadas_nap' => trim((string) $request->input('coordenadas_nap')) ?: null,
             'instaladores' => array_values(array_filter((array) $request->input('instaladores', []))),
         ];
 
@@ -324,6 +327,12 @@ class TecnicoController extends Controller
             'coordenadas' => ['required', 'string', function ($atributo, $valor, $fallar) {
                 if (! $this->parsearCoordenadas($valor)) {
                     $fallar('Escribe la ubicación como latitud, longitud (ej. 21.123456, -101.654321).');
+                }
+            }],
+            // Caja NAP de la que sale el cliente: opcional (antena no tiene)
+            'coordenadas_nap' => ['nullable', 'string', function ($atributo, $valor, $fallar) {
+                if (! $this->parsearCoordenadas($valor)) {
+                    $fallar('Escribe la ubicación de la caja NAP como latitud, longitud (ej. 21.123456, -101.654321).');
                 }
             }],
             'instaladores' => ['required', 'array', 'min:1'],
@@ -348,6 +357,9 @@ class TecnicoController extends Controller
         $cliente = Usuario::where('numero_servicio', $datos['numero_servicio'])->first();
         $instaladores = Instalador::whereIn('id', $datos['instaladores'])->orderBy('nombre')->get(['id', 'nombre']);
         [$lat, $lng] = $this->parsearCoordenadas($datos['coordenadas']);
+        // Caja NAP guardada igual que la ubicación: "lat,lng" con 6 decimales
+        $nap = $datos['coordenadas_nap'] ? $this->parsearCoordenadas($datos['coordenadas_nap']) : null;
+        $datos['coordenadas_nap'] = $nap ? sprintf('%.6f,%.6f', ...$nap) : null;
 
         return [$datos, $cliente, $instaladores, sprintf('%.6f,%.6f', $lat, $lng)];
     }

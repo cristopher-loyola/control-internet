@@ -208,6 +208,49 @@ class TecnicoInstalacionesTest extends TestCase
         return \App\Models\Instalacion::latest('id')->firstOrFail();
     }
 
+    public function test_caja_nap_es_opcional_y_se_guarda_como_la_ubicacion(): void
+    {
+        $tecnico = User::factory()->create(['role' => 'tecnico']);
+        Usuario::factory()->create(['numero_servicio' => 5801, 'nombre_cliente' => 'Cliente Nap']);
+        $ana = Instalador::create(['nombre' => 'Ana Nap']);
+
+        // Con caja NAP: se guarda "lat,lng" con 6 decimales, igual que la ubicación
+        $conNap = $this->registrar($tecnico, ['numero_servicio' => '5801', 'mac' => 'AA:00:00:00:58:01', 'instaladores' => [$ana->id],
+            'coordenadas_nap' => '21.2981944, -100.5266667']);
+        $this->assertSame('21.298194,-100.526667', $conNap->coordenadas_nap);
+        $this->assertSame('21.298194, -100.526667', $conNap->datosEdicion()['coordenadas_nap']);
+
+        // Sin caja NAP (antena): también se registra
+        $sinNap = $this->registrar($tecnico, ['numero_servicio' => '5802', 'mac' => 'AA:00:00:00:58:02', 'instaladores' => [$ana->id]]);
+        $this->assertNull($sinNap->coordenadas_nap);
+        $this->assertSame('', $sinNap->datosEdicion()['coordenadas_nap']);
+
+        // Mal escrita: error solo en la caja NAP
+        $this->actingAs($tecnico)->post(route('tecnico.instalaciones.store'), [
+            'numero_servicio' => '5803', 'fecha_instalacion' => '2026-12-01', 'mac' => 'AA:00:00:00:58:03',
+            'coordenadas' => '21.1, -101.6', 'coordenadas_nap' => 'caja 4', 'instaladores' => [$ana->id],
+        ])->assertSessionHasErrors(['coordenadas_nap'])->assertSessionDoesntHaveErrors(['coordenadas']);
+
+        // Editar: se cambia y se puede quitar
+        $editar = fn (?string $nap) => $this->actingAs($tecnico)->put(route('tecnico.instalaciones.update', $sinNap->id), [
+            'numero_servicio' => '5802', 'fecha_instalacion' => '2026-12-01', 'mac' => 'AA:00:00:00:58:02',
+            'coordenadas' => '21.1, -101.6', 'coordenadas_nap' => $nap, 'instaladores' => [$ana->id],
+        ])->assertSessionHasNoErrors();
+        $editar('21.3, -100.5');
+        $this->assertSame('21.300000,-100.500000', $sinNap->refresh()->coordenadas_nap);
+        $editar('');
+        $this->assertNull($sinNap->refresh()->coordenadas_nap);
+
+        // En la lista: enlace al mapa de la caja NAP
+        $this->actingAs($tecnico)->get(route('tecnico.instalaciones.index'))
+            ->assertOk()
+            ->assertSee('<label for="coordenadas_nap" class="inst-label">Ubicación de la caja <span', false)
+            ->assertSee('https://www.google.com/maps?q=21.298194,-100.526667', false)
+            ->assertSee('>Caja</a>', false)
+            ->assertSee('<div><dt>Caja</dt>', false)
+            ->assertDontSee('Caja NAP</', false);
+    }
+
     public function test_editar_corrige_datos_y_copia_la_nueva_mac_al_cliente(): void
     {
         $tecnico = User::factory()->create(['role' => 'tecnico']);

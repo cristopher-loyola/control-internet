@@ -20,6 +20,7 @@ class Instalacion extends Model
         'fecha_contratacion',
         'descripcion',
         'coordenadas',
+        'coordenadas_nap', // caja NAP de la que sale el cliente (opcional)
         'instalador',
         'registrado_por',
         'foto',
@@ -78,6 +79,7 @@ class Instalacion extends Model
             'mac' => $this->mac ?? '',
             'ip' => $this->ip ?? '',
             'coordenadas' => $this->coordenadas ? str_replace(',', ', ', $this->coordenadas) : '',
+            'coordenadas_nap' => $this->coordenadas_nap ? str_replace(',', ', ', $this->coordenadas_nap) : '',
             'instaladores' => $this->instaladores->pluck('id')->map(fn ($id) => (string) $id)->values()->all(),
             'etiqueta' => ($this->numeroServicio() ?? '—') . ' · ' . ($this->enEspera()
                 ? 'En espera de registro'

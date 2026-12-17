@@ -28,10 +28,12 @@
                      'hoy' => now()->toDateString(),
                      'fecha' => old('fecha_instalacion', ''),
                      'errorCoords' => $errors->has('coordenadas'),
+                     'errorCoordsNap' => $errors->has('coordenadas_nap'),
                      'urlStore' => route('tecnico.instalaciones.store'),
                      'urlBase' => url('tecnico/instalaciones'),
                      'numero' => old('numero_servicio', ''),
                      'coordenadas' => old('coordenadas', ''),
+                     'coordenadasNap' => old('coordenadas_nap', ''),
                      'urlCliente' => route('tecnico.instalaciones.cliente'),
                      'errorNumero' => $errors->has('numero_servicio'),
                      'instaladores' => $instaladores,
@@ -58,7 +60,7 @@
                               x-bind:action="editandoId ? urlBase + '/' + editandoId : urlStore"
                               x-on:input="$event.target.classList.remove('is-invalid')"
                               x-on:change="$event.target.classList.remove('is-invalid')"
-                              x-on:submit="normalizarCoordenadas(); enviando = true">
+                              x-on:submit="normalizarCoordenadas(); normalizarCoordenadas('coordenadasNap'); enviando = true">
                             @csrf
                             <template x-if="editandoId">
                                 <div>
@@ -147,6 +149,29 @@
                                     <p class="inst-ayuda" x-show="!errorFormato && !coordenadas && !errorCoords">Pega las coordenadas de Google Maps o elígelas en el mapa.</p>
                                 </div>
 
+                                {{-- Caja NAP de la que sale el cliente (opcional: antena no tiene) --}}
+                                <div class="inst-campo">
+                                    <label for="coordenadas_nap" class="inst-label">Ubicación de la caja <span class="inst-opcional">opcional</span></label>
+                                    <div class="inst-ubicacion">
+                                        <div class="inst-ubicacion-campo">
+                                            <input type="text" id="coordenadas_nap" name="coordenadas_nap" autocomplete="off" spellcheck="false"
+                                                   x-model="coordenadasNap" x-ref="coordenadasNap"
+                                                   x-on:input="errorFormatoNap = false; errorCoordsNap = false"
+                                                   x-on:paste="setTimeout(() => normalizarCoordenadas('coordenadasNap'))"
+                                                   x-on:change="normalizarCoordenadas('coordenadasNap')"
+                                                   class="form-control inst-mono @error('coordenadas_nap') is-invalid @enderror" placeholder="21.298194, -100.526667">
+                                            @error('coordenadas_nap')
+                                                <div class="invalid-feedback">{{ $message }}</div>
+                                            @enderror
+                                        </div>
+                                        <button type="button" class="btn btn-outline-secondary" x-on:click="abrirMapa('coordenadasNap')">
+                                            <span x-text="coordenadasNap ? 'Ver en el mapa' : 'Elegir en el mapa'">Elegir en el mapa</span>
+                                        </button>
+                                    </div>
+                                    <p class="inst-ayuda inst-error" x-show="errorFormatoNap" x-cloak>No reconozco ese formato. Pega algo como 21.298194, -100.526667.</p>
+                                    <p class="inst-ayuda" x-show="!errorFormatoNap && !coordenadasNap && !errorCoordsNap">La caja de la que sale el cliente. Pega sus coordenadas o elígelas en el mapa.</p>
+                                </div>
+
                                 {{-- Instalador --}}
                                 <div class="inst-campo">
                                     <div class="inst-label-fila">
@@ -184,7 +209,7 @@
                     <div class="mapa-panel" role="dialog" aria-modal="true" aria-labelledby="mapa-titulo">
                         <div class="mapa-header">
                             <div>
-                                <h3 id="mapa-titulo" class="mapa-titulo">Ubicación de la instalación</h3>
+                                <h3 id="mapa-titulo" class="mapa-titulo" x-text="mapaCampo === 'coordenadasNap' ? 'Ubicación de la caja' : 'Ubicación de la instalación'">Ubicación de la instalación</h3>
                                 <p class="mapa-sub">Toca el mapa para marcar el punto. Puedes arrastrar el marcador para ajustarlo.</p>
                             </div>
                             <button type="button" class="mapa-cerrar" x-on:click="mapaAbierto = false" aria-label="Cerrar">
@@ -323,6 +348,9 @@
                                     @if ($r->coordenadas)
                                         <div><dt>Ubicación</dt><dd><a href="https://www.google.com/maps?q={{ $r->coordenadas }}" target="_blank" rel="noopener noreferrer" class="inst-enlace">Ver en mapa</a></dd></div>
                                     @endif
+                                    @if ($r->coordenadas_nap)
+                                        <div><dt>Caja</dt><dd><a href="https://www.google.com/maps?q={{ $r->coordenadas_nap }}" target="_blank" rel="noopener noreferrer" class="inst-enlace">Ver en mapa</a></dd></div>
+                                    @endif
                                 </dl>
                                 <div class="inst-tarjeta-acciones">
                                     <button type="button" class="inst-enlace" x-on:click="editar(@js($ediciones[$r->id]))">Editar</button>
@@ -371,6 +399,9 @@
                                                 <a href="https://www.google.com/maps?q={{ $r->coordenadas }}" target="_blank" rel="noopener noreferrer" class="inst-enlace" title="{{ $r->coordenadas }}">Ver en mapa</a>
                                             @else
                                                 —
+                                            @endif
+                                            @if ($r->coordenadas_nap)
+                                                <span class="inst-sub"><a href="https://www.google.com/maps?q={{ $r->coordenadas_nap }}" target="_blank" rel="noopener noreferrer" class="inst-enlace" title="Caja: {{ $r->coordenadas_nap }}">Caja</a></span>
                                             @endif
                                         </td>
                                         <td class="inst-col-registro whitespace-nowrap">
@@ -607,6 +638,10 @@
                 focoPrevio: null,
                 numero: String(inicial.numero ?? ''),
                 coordenadas: String(inicial.coordenadas ?? ''),
+                coordenadasNap: String(inicial.coordenadasNap ?? ''), // caja NAP (opcional)
+                errorCoordsNap: Boolean(inicial.errorCoordsNap),
+                errorFormatoNap: false,
+                mapaCampo: 'coordenadas', // campo que llena la ventana del mapa: 'coordenadas' o 'coordenadasNap'
                 cliente: { nombre: '', domicilio: '', mac: null, ip: null, previas: 0, ultima: null },
                 estadoCliente: '',
                 errorNumero: Boolean(inicial.errorNumero), // el servidor ya muestra su propio mensaje
@@ -650,8 +685,10 @@
                     this.$refs.mac.value = d.mac || '';
                     this.$refs.ip.value = d.ip || '';
                     this.coordenadas = d.coordenadas || '';
+                    this.coordenadasNap = d.coordenadas_nap || '';
                     this.instaladoresElegidos = (d.instaladores || []).map(String);
                     this.errorFormato = false;
+                    this.errorFormatoNap = false;
                     this.buscarCliente();
                     this.mostrar();
                 },
@@ -679,10 +716,12 @@
                     this.$refs.mac.value = '';
                     this.$refs.ip.value = '';
                     this.coordenadas = '';
+                    this.coordenadasNap = '';
                     this.instaladoresElegidos = [];
                     this.cliente = { nombre: '', domicilio: '', mac: null, ip: null, previas: 0, ultima: null };
                     this.estadoCliente = '';
                     this.errorFormato = false;
+                    this.errorFormatoNap = false;
                 },
 
                 // Quita los errores que mandó el servidor la vez anterior
@@ -691,6 +730,7 @@
                     this.erroresServidor = false;
                     this.errorNumero = false;
                     this.errorCoords = false;
+                    this.errorCoordsNap = false;
                 },
 
                 cerrarRegistro() {
@@ -752,12 +792,14 @@
                     return 'EOW'.includes(m[4]) ? [b, a] : [a, b]; // si viene la longitud primero, se acomoda
                 },
 
-                normalizarCoordenadas() {
-                    const texto = this.coordenadas.trim();
-                    if (!texto) { this.errorFormato = false; return; }
+                // campo: 'coordenadas' (ubicación) o 'coordenadasNap' (caja NAP)
+                normalizarCoordenadas(campo = 'coordenadas') {
+                    const error = campo === 'coordenadasNap' ? 'errorFormatoNap' : 'errorFormato';
+                    const texto = this[campo].trim();
+                    if (!texto) { this[error] = false; return; }
                     const punto = this.parsear(texto);
-                    this.errorFormato = !punto;
-                    if (punto) this.coordenadas = this.formatear(punto);
+                    this[error] = !punto;
+                    if (punto) this[campo] = this.formatear(punto);
                 },
 
                 formatear([lat, lng]) {
@@ -811,18 +853,21 @@
                     el.setSelectionRange(cursor, cursor);
                 },
 
-                abrirMapa() {
+                abrirMapa(campo = 'coordenadas') {
                     if (!window.L) {
                         Swal.fire({ icon: 'error', title: 'No se pudo cargar el mapa', text: 'Revisa la conexión a internet e intenta de nuevo.' });
                         return;
                     }
-                    const actual = this.parsear(this.coordenadas);
+                    this.mapaCampo = campo;
+                    const actual = this.parsear(this[campo]);
+                    // Sin punto aún, la caja NAP se busca cerca de la ubicación de la instalación
+                    const vista = actual || (campo === 'coordenadasNap' ? this.parsear(this.coordenadas) : null);
                     this.temporal = actual;
                     this.mapaAbierto = true;
 
                     this.$nextTick(() => {
                         if (!mapa) {
-                            mapa = L.map(this.$refs.mapa).setView(actual || CENTRO_ZONA, actual ? 17 : 14);
+                            mapa = L.map(this.$refs.mapa).setView(vista || CENTRO_ZONA, vista ? 17 : 14);
                             mapa.attributionControl.setPrefix(false);
                             capas = {
                                 mapa: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -844,8 +889,8 @@
                             };
                             capas[this.capa].addTo(mapa);
                             mapa.on('click', (e) => this.marcar([e.latlng.lat, e.latlng.lng]));
-                        } else if (actual) {
-                            mapa.setView(actual, Math.max(mapa.getZoom(), 17));
+                        } else if (vista) {
+                            mapa.setView(vista, Math.max(mapa.getZoom(), 17));
                         }
 
                         if (actual) {
@@ -933,8 +978,9 @@
 
                 confirmarMapa() {
                     if (!this.temporal) return;
-                    this.coordenadas = this.formatear(this.temporal);
-                    this.$refs.coordenadas.classList.remove('is-invalid');
+                    this[this.mapaCampo] = this.formatear(this.temporal);
+                    this.$refs[this.mapaCampo].classList.remove('is-invalid');
+                    this[this.mapaCampo === 'coordenadasNap' ? 'errorFormatoNap' : 'errorFormato'] = false;
                     this.mapaAbierto = false;
                 },
             };
