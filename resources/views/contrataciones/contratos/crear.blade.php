@@ -16,6 +16,8 @@
         #contr-contrato .cn-volver svg { width: 1rem; height: 1rem; flex-shrink: 0; }
         #contr-contrato .cn-barra .btn { min-height: 2.5rem; display: inline-flex; align-items: center; gap: .375rem; white-space: nowrap; }
         #contr-contrato .cn-barra .btn svg { width: 1rem; height: 1rem; }
+        #contr-contrato .cn-acciones { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .5rem; }
+        #contr-contrato .cn-error { font-size: .8125rem; font-weight: 500; color: #b91c1c; }
         #contr-contrato .cn-tipo { margin: 0 0 1rem; font-size: .875rem; color: #6b7280; }
         #contr-contrato .cn-tipo strong { color: #151615; font-weight: 600; }
 
@@ -365,6 +367,41 @@
                 get domicilioPagare() {
                     return this.domicilioCompleto || ' ';
                 },
+                // Nombre del PDF (y título al imprimir): tipo de contrato, número de servicio y nombre, lo que esté capturado.
+                // "Contrato Permanencia voluntaria Antena - 1234 - Ana López Ruiz"
+                get nombreArchivo() {
+                    return [titulo, t(this.f.numero), this.nombreCompleto].filter(Boolean).join(' - ');
+                },
+                generandoPdf: false,
+                errorPdf: '',
+                // Descarga el contrato llenado en PDF (carta). Las hojas se copian fuera de pantalla a tamaño real
+                // (la vista previa va reducida con zoom), se rellenan a la carta y de ahí se dibuja cada página.
+                async descargarPdf() {
+                    if (this.generandoPdf) return;
+                    this.generandoPdf = true;
+                    this.errorPdf = '';
+                    const marco = document.createElement('div');
+                    marco.setAttribute('x-ignore', ''); // la copia trae x-text: que Alpine no la toque
+                    marco.setAttribute('aria-hidden', 'true');
+                    marco.style.cssText = 'position:fixed;left:-10000px;top:0;pointer-events:none';
+                    const hojas = this.$refs.hojas.cloneNode(true);
+                    hojas.style.zoom = '';
+                    hojas.querySelectorAll('.ch-foco').forEach((el) => el.classList.remove('ch-foco'));
+                    hojas.querySelectorAll('.ch-pagina').forEach((p) => { p.style.boxShadow = 'none'; });
+                    marco.appendChild(hojas);
+                    document.body.appendChild(marco);
+                    try {
+                        await Promise.all([...hojas.querySelectorAll('img')].map((img) => img.complete ? null : new Promise((ok) => { img.onload = img.onerror = ok; })));
+                        rellenarHojas(hojas);
+                        await window.contratoPdf(hojas, this.nombreArchivo);
+                    } catch (e) {
+                        console.error(e);
+                        this.errorPdf = 'No se pudo generar el PDF. Intenta de nuevo.';
+                    } finally {
+                        marco.remove();
+                        this.generandoPdf = false;
+                    }
+                },
                 // Imprime solo las hojas en un documento aparte (sin menú ni formulario)
                 imprimir() {
                     const hojas = this.$refs.hojas.cloneNode(true);
@@ -375,11 +412,10 @@
                     marco.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
                     document.body.appendChild(marco);
                     const doc = marco.contentDocument;
-                    const nombre = this.nombreCompleto ? ' - ' + this.nombreCompleto : '';
                     doc.open();
                     doc.write('<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title></title><style>' + css + '</style></head><body></body></html>');
                     doc.close();
-                    doc.title = titulo + nombre;
+                    doc.title = this.nombreArchivo;
                     doc.body.appendChild(doc.importNode(hojas, true));
                     const quitar = () => setTimeout(() => marco.remove(), 500);
                     marco.contentWindow.addEventListener('afterprint', quitar);
@@ -406,12 +442,21 @@
                 </svg>
                 Volver a contratos
             </a>
-            <button type="button" class="btn btn-primary" x-on:click="imprimir()">
-                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
-                </svg>
-                Imprimir
-            </button>
+            <div class="cn-acciones">
+                <span class="cn-error" role="alert" x-show="errorPdf" x-text="errorPdf"></span>
+                <button type="button" class="btn btn-outline-primary" x-on:click="descargarPdf()" x-bind:disabled="generandoPdf" x-bind:aria-busy="generandoPdf">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v11m0 0l-4-4m4 4l4-4"/>
+                    </svg>
+                    <span x-text="generandoPdf ? 'Generando PDF…' : 'Descargar PDF'">Descargar PDF</span>
+                </button>
+                <button type="button" class="btn btn-primary" x-on:click="imprimir()">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
+                    </svg>
+                    Imprimir
+                </button>
+            </div>
         </div>
 
         <p class="cn-tipo">Contrato de adhesión · <strong>{{ $contrato['nombre'] }}</strong> · {{ $contrato['detalle'] }}</p>

@@ -13,6 +13,8 @@
         "autoprefixer": "^10.4.2",
         "axios": "^1.7.4",
         "concurrently": "^9.0.1",
+        "html2canvas-pro": "^2.6.8",
+        "jspdf": "^4.2.1",
         "laravel-vite-plugin": "^1.2.0",
         "lucide-react": "^0.577.0",
         "postcss": "^8.4.31",
