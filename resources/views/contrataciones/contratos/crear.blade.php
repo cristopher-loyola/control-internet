@@ -88,7 +88,29 @@
         }
         @media (min-width: 640px) { #contr-contrato { padding: 1.5rem; } }
 
-        /* Ctrl+P en esta página: solo las hojas. El botón Imprimir no pasa por aquí: imprime un PDF (doble cara por defecto) */
+        /* Modal de doble cara manual (mismo estilo que los modales del inventario) */
+        #contr-contrato .cn-modal { width: min(30rem, calc(100% - 2rem)); max-width: none; max-height: calc(100dvh - 2rem); padding: 0; border: 0; border-radius: .75rem;
+                                    background: #fff; color: #151615; box-shadow: 0 20px 45px -12px rgba(0,0,0,.3); overflow: hidden; }
+        #contr-contrato .cn-modal[open] { display: flex; flex-direction: column; }
+        #contr-contrato .cn-modal::backdrop { background: rgba(17,24,39,.45); }
+        #contr-contrato .cn-modal-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .875rem 1.25rem; border-bottom: 1px solid #f3f4f6; }
+        #contr-contrato .cn-modal-cabeza h2 { margin: 0; font-size: 1.0625rem; font-weight: 600; }
+        #contr-contrato .cn-modal-cerrar { display: flex; flex: none; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; margin: -.375rem -.5rem -.375rem 0;
+                                           padding: 0; border: 0; border-radius: .375rem; background: none; color: #6b7280; }
+        #contr-contrato .cn-modal-cerrar:hover { background: #F3F3F3; color: #151615; }
+        #contr-contrato .cn-modal-cerrar:focus-visible { outline: 2px solid #151615; outline-offset: 0; }
+        #contr-contrato .cn-modal-cerrar svg { width: 1.25rem; height: 1.25rem; }
+        #contr-contrato .cn-modal .btn { min-height: 2.5rem; }
+        #contr-contrato .cn-pasos { display: grid; gap: 1.25rem; margin: 0; padding: 1rem 1.25rem 1.25rem; list-style: none; overflow-y: auto; }
+        #contr-contrato .cn-paso { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr); gap: .75rem; }
+        #contr-contrato .cn-paso-num { display: flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; border-radius: 999px;
+                                       background: #F3F3F3; color: #6b7280; font-size: .8125rem; font-weight: 600; }
+        #contr-contrato .cn-paso.actual .cn-paso-num { background: #151615; color: #fff; }
+        #contr-contrato .cn-paso p { margin: 0 0 .625rem; font-size: .875rem; color: #374151; }
+        #contr-contrato .cn-paso .cn-paso-titulo { margin: .25rem 0 .25rem; font-weight: 600; color: #151615; }
+        #contr-contrato .cn-modal-pie { display: flex; justify-content: flex-end; padding: .75rem 1.25rem; border-top: 1px solid #f3f4f6; background: #f9fafb; }
+
+        /* Ctrl+P en esta página: solo las hojas (el botón Imprimir usa un documento aparte) */
         @media print {
             body * { visibility: hidden !important; }
             #cn-hojas, #cn-hojas * { visibility: visible !important; }
@@ -97,7 +119,7 @@
         }
     </style>
 
-    {{-- Estilo de la hoja (vista previa, Ctrl+P y la copia de la que sale el PDF) --}}
+    {{-- Estilo de la hoja: también se copia al documento que se imprime, por eso es autosuficiente --}}
     <style id="cn-estilo-hoja">
         .ch-hojas { display: flex; flex-direction: column; gap: 16px; width: 816px; }
         .ch-pagina td.correo { overflow-wrap: anywhere; } /* correos largos parten en la celda */
@@ -178,7 +200,7 @@
             const t = (v) => String(v ?? '').trim();
 
             // Cada hoja llena la carta completa, sin hueco abajo: busca el --extra (px que crecen filas y espacios)
-            // con el que el contenido toca el margen inferior. Se mide en la vista previa y otra vez en la copia a tamaño real de la que sale el PDF.
+            // con el que el contenido toca el margen inferior. Se mide en la vista previa y otra vez en el marco de impresión.
             // Campos cuyo dato sale en la hoja con otro nombre (getter); los demás salen como f.<campo>
             const EN_HOJA = { dom_instalacion: 'domicilioInstalacion', mismo_domicilio: 'domicilioInstalacion', precio: 'precioTexto', whatsapp_igual: 'f.whatsapp' };
             const ALTO_HOJA = 1054, MARGEN_ABAJO = 36;
@@ -373,26 +395,12 @@
                     return [titulo, t(this.f.numero), this.nombreCompleto].filter(Boolean).join(' - ');
                 },
                 generandoPdf: false,
-                imprimiendo: false,
                 errorPdf: '',
-                // Descarga el contrato llenado en PDF (carta)
+                // Descarga el contrato llenado en PDF (carta). Las hojas se copian fuera de pantalla a tamaño real
+                // (la vista previa va reducida con zoom), se rellenan a la carta y de ahí se dibuja cada página.
                 async descargarPdf() {
-                    if (this.generandoPdf || this.imprimiendo) return;
+                    if (this.generandoPdf) return;
                     this.generandoPdf = true;
-                    await this.conHojasReales(window.contratoPdf, 'No se pudo generar el PDF. Intenta de nuevo.');
-                    this.generandoPdf = false;
-                },
-                // Imprime el contrato desde un PDF, no desde el HTML: el navegador solo trae la doble cara
-                // marcada por defecto si la pide el PDF (hojas 1 y 2 en una hoja; la 3, el pagaré, en otra)
-                async imprimir() {
-                    if (this.generandoPdf || this.imprimiendo) return;
-                    this.imprimiendo = true;
-                    await this.conHojasReales(window.contratoImprimir, 'No se pudo preparar la impresión. Intenta de nuevo.');
-                    this.imprimiendo = false;
-                },
-                // Las hojas se copian fuera de pantalla a tamaño real (la vista previa va reducida con zoom),
-                // se rellenan a la carta y de ahí se dibuja cada página del PDF.
-                async conHojasReales(accion, mensajeError) {
                     this.errorPdf = '';
                     const marco = document.createElement('div');
                     marco.setAttribute('x-ignore', ''); // la copia trae x-text: que Alpine no la toque
@@ -407,13 +415,57 @@
                     try {
                         await Promise.all([...hojas.querySelectorAll('img')].map((img) => img.complete ? null : new Promise((ok) => { img.onload = img.onerror = ok; })));
                         rellenarHojas(hojas);
-                        await accion(hojas, this.nombreArchivo);
+                        await window.contratoPdf(hojas, this.nombreArchivo);
                     } catch (e) {
                         console.error(e);
-                        this.errorPdf = mensajeError;
+                        this.errorPdf = 'No se pudo generar el PDF. Intenta de nuevo.';
                     } finally {
                         marco.remove();
+                        this.generandoPdf = false;
                     }
+                },
+                // Imprime solo las hojas en un documento aparte (sin menú ni formulario).
+                // paginas: números de hoja a imprimir, p. ej. [1, 3]; sin nada, todas.
+                imprimir(paginas = null) {
+                    const hojas = this.$refs.hojas.cloneNode(true);
+                    hojas.style.zoom = '';
+                    if (paginas) hojas.querySelectorAll('.ch-pagina').forEach((hoja, i) => paginas.includes(i + 1) || hoja.remove());
+                    const css = document.getElementById('cn-estilo-hoja').textContent;
+                    const marco = document.createElement('iframe');
+                    marco.setAttribute('aria-hidden', 'true');
+                    marco.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+                    document.body.appendChild(marco);
+                    const doc = marco.contentDocument;
+                    doc.open();
+                    doc.write('<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title></title><style>' + css + '</style></head><body></body></html>');
+                    doc.close();
+                    doc.title = this.nombreArchivo;
+                    doc.body.appendChild(doc.importNode(hojas, true));
+                    const quitar = () => setTimeout(() => marco.remove(), 500);
+                    marco.contentWindow.addEventListener('afterprint', quitar);
+                    const imagenes = [...doc.images].map((img) => img.complete ? null : new Promise((ok) => { img.onload = img.onerror = ok; }));
+                    Promise.all(imagenes).then(() => {
+                        rellenarHojas(doc); // medido en el propio marco: lo impreso llena la hoja exacta
+                        marco.contentWindow.focus();
+                        marco.contentWindow.print();
+                    });
+                },
+                // Doble cara manual, para impresoras que no voltean la hoja solas:
+                // paso 1 el frente (hoja 1 y, si hay, la 3, que va sola); paso 2 la vuelta (hoja 2 atrás de la 1).
+                // Con "Imprimir" normal y una impresora que voltea sola, basta marcar "Imprimir en ambas caras".
+                pasoManual: 1,
+                abrirManual() {
+                    this.pasoManual = 1;
+                    this.$refs.modalManual.showModal();
+                },
+                imprimirFrente() {
+                    const total = this.$refs.hojas.querySelectorAll('.ch-pagina').length;
+                    this.imprimir(total > 2 ? [1, 3] : [1]);
+                    this.pasoManual = 2;
+                },
+                imprimirVuelta() {
+                    this.imprimir([2]);
+                    this.pasoManual = 3;
                 },
             };
         };
@@ -433,20 +485,58 @@
             </a>
             <div class="cn-acciones">
                 <span class="cn-error" role="alert" x-show="errorPdf" x-text="errorPdf"></span>
-                <button type="button" class="btn btn-outline-primary" x-on:click="descargarPdf()" x-bind:disabled="generandoPdf || imprimiendo" x-bind:aria-busy="generandoPdf">
+                <button type="button" class="btn btn-outline-primary" x-on:click="descargarPdf()" x-bind:disabled="generandoPdf" x-bind:aria-busy="generandoPdf">
                     <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v11m0 0l-4-4m4 4l4-4"/>
                     </svg>
                     <span x-text="generandoPdf ? 'Generando PDF…' : 'Descargar PDF'">Descargar PDF</span>
                 </button>
-                <button type="button" class="btn btn-primary" x-on:click="imprimir()" x-bind:disabled="generandoPdf || imprimiendo" x-bind:aria-busy="imprimiendo">
+                <button type="button" class="btn btn-outline-primary" x-on:click="abrirManual()" aria-haspopup="dialog">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2"/>
+                    </svg>
+                    Doble cara manual
+                </button>
+                <button type="button" class="btn btn-primary" x-on:click="imprimir()">
                     <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
                     </svg>
-                    <span x-text="imprimiendo ? 'Preparando…' : 'Imprimir'">Imprimir</span>
+                    Imprimir
                 </button>
             </div>
         </div>
+
+        {{-- Doble cara manual: para impresoras que no voltean la hoja solas (Esc, la X o Cerrar lo cierran) --}}
+        <dialog class="cn-modal" x-ref="modalManual" aria-labelledby="cn-manual-titulo">
+            <div class="cn-modal-cabeza">
+                <h2 id="cn-manual-titulo">Doble cara manual</h2>
+                <button type="button" class="cn-modal-cerrar" aria-label="Cerrar" x-on:click="$refs.modalManual.close()">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <ol class="cn-pasos">
+                <li class="cn-paso" x-bind:class="{ 'actual': pasoManual === 1 }">
+                    <span class="cn-paso-num" aria-hidden="true">1</span>
+                    <div>
+                        <p class="cn-paso-titulo">Frente</p>
+                        <p>Se imprime la hoja 1{{ $contrato['pagare'] ? ' y la hoja 3, el pagaré, que va sola' : '' }}.</p>
+                        <button type="button" class="btn" x-bind:class="pasoManual === 1 ? 'btn-primary' : 'btn-outline-primary'" x-on:click="imprimirFrente()">Imprimir frente</button>
+                    </div>
+                </li>
+                <li class="cn-paso" x-bind:class="{ 'actual': pasoManual === 2 }">
+                    <span class="cn-paso-num" aria-hidden="true">2</span>
+                    <div>
+                        <p class="cn-paso-titulo">Vuelta</p>
+                        <p>Toma la hoja 1 (la que lleva el 1 al pie), voltéala y regrésala a la bandeja, encima del papel. Luego imprime la hoja 2.</p>
+                        <button type="button" class="btn" x-bind:class="pasoManual === 2 ? 'btn-primary' : 'btn-outline-primary'" x-on:click="imprimirVuelta()">Imprimir hoja 2</button>
+                    </div>
+                </li>
+            </ol>
+            <div class="cn-modal-pie">
+                <button type="button" class="btn" x-bind:class="pasoManual === 3 ? 'btn-primary' : 'btn-outline-secondary'" x-on:click="$refs.modalManual.close()"
+                        x-text="pasoManual === 3 ? 'Listo' : 'Cerrar'">Cerrar</button>
+            </div>
+        </dialog>
 
         <p class="cn-tipo">Contrato de adhesión · <strong>{{ $contrato['nombre'] }}</strong> · {{ $contrato['detalle'] }}</p>
 
