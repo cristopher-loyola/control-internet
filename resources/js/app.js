@@ -4,8 +4,9 @@ import Alpine from 'alpinejs';
 
 window.Alpine = Alpine;
 
-// Contratos de adhesión: "Descargar PDF". Import dinámico: jsPDF/html2canvas se bajan solo al usarlo
+// Contratos de adhesión: "Descargar PDF" e "Imprimir". Import dinámico: jsPDF/html2canvas se bajan solo al usarlo
 window.contratoPdf = (hojas, archivo) => import('./contrato-pdf.js').then((m) => m.hojasAPdf(hojas, archivo));
+window.contratoImprimir = (hojas, archivo) => import('./contrato-pdf.js').then((m) => m.imprimirHojas(hojas, archivo));
 
 window.navbarRole = function (config) {
     return {

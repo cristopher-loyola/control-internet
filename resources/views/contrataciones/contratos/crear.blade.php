@@ -88,7 +88,7 @@
         }
         @media (min-width: 640px) { #contr-contrato { padding: 1.5rem; } }
 
-        /* Ctrl+P en esta página: solo las hojas (el botón Imprimir usa un documento aparte) */
+        /* Ctrl+P en esta página: solo las hojas. El botón Imprimir no pasa por aquí: imprime un PDF (doble cara por defecto) */
         @media print {
             body * { visibility: hidden !important; }
             #cn-hojas, #cn-hojas * { visibility: visible !important; }
@@ -97,7 +97,7 @@
         }
     </style>
 
-    {{-- Estilo de la hoja: también se copia al documento que se imprime, por eso es autosuficiente --}}
+    {{-- Estilo de la hoja (vista previa, Ctrl+P y la copia de la que sale el PDF) --}}
     <style id="cn-estilo-hoja">
         .ch-hojas { display: flex; flex-direction: column; gap: 16px; width: 816px; }
         .ch-pagina td.correo { overflow-wrap: anywhere; } /* correos largos parten en la celda */
@@ -178,7 +178,7 @@
             const t = (v) => String(v ?? '').trim();
 
             // Cada hoja llena la carta completa, sin hueco abajo: busca el --extra (px que crecen filas y espacios)
-            // con el que el contenido toca el margen inferior. Se mide en la vista previa y otra vez en el marco de impresión.
+            // con el que el contenido toca el margen inferior. Se mide en la vista previa y otra vez en la copia a tamaño real de la que sale el PDF.
             // Campos cuyo dato sale en la hoja con otro nombre (getter); los demás salen como f.<campo>
             const EN_HOJA = { dom_instalacion: 'domicilioInstalacion', mismo_domicilio: 'domicilioInstalacion', precio: 'precioTexto', whatsapp_igual: 'f.whatsapp' };
             const ALTO_HOJA = 1054, MARGEN_ABAJO = 36;
@@ -373,12 +373,26 @@
                     return [titulo, t(this.f.numero), this.nombreCompleto].filter(Boolean).join(' - ');
                 },
                 generandoPdf: false,
+                imprimiendo: false,
                 errorPdf: '',
-                // Descarga el contrato llenado en PDF (carta). Las hojas se copian fuera de pantalla a tamaño real
-                // (la vista previa va reducida con zoom), se rellenan a la carta y de ahí se dibuja cada página.
+                // Descarga el contrato llenado en PDF (carta)
                 async descargarPdf() {
-                    if (this.generandoPdf) return;
+                    if (this.generandoPdf || this.imprimiendo) return;
                     this.generandoPdf = true;
+                    await this.conHojasReales(window.contratoPdf, 'No se pudo generar el PDF. Intenta de nuevo.');
+                    this.generandoPdf = false;
+                },
+                // Imprime el contrato desde un PDF, no desde el HTML: el navegador solo trae la doble cara
+                // marcada por defecto si la pide el PDF (hojas 1 y 2 en una hoja; la 3, el pagaré, en otra)
+                async imprimir() {
+                    if (this.generandoPdf || this.imprimiendo) return;
+                    this.imprimiendo = true;
+                    await this.conHojasReales(window.contratoImprimir, 'No se pudo preparar la impresión. Intenta de nuevo.');
+                    this.imprimiendo = false;
+                },
+                // Las hojas se copian fuera de pantalla a tamaño real (la vista previa va reducida con zoom),
+                // se rellenan a la carta y de ahí se dibuja cada página del PDF.
+                async conHojasReales(accion, mensajeError) {
                     this.errorPdf = '';
                     const marco = document.createElement('div');
                     marco.setAttribute('x-ignore', ''); // la copia trae x-text: que Alpine no la toque
@@ -393,38 +407,13 @@
                     try {
                         await Promise.all([...hojas.querySelectorAll('img')].map((img) => img.complete ? null : new Promise((ok) => { img.onload = img.onerror = ok; })));
                         rellenarHojas(hojas);
-                        await window.contratoPdf(hojas, this.nombreArchivo);
+                        await accion(hojas, this.nombreArchivo);
                     } catch (e) {
                         console.error(e);
-                        this.errorPdf = 'No se pudo generar el PDF. Intenta de nuevo.';
+                        this.errorPdf = mensajeError;
                     } finally {
                         marco.remove();
-                        this.generandoPdf = false;
                     }
-                },
-                // Imprime solo las hojas en un documento aparte (sin menú ni formulario)
-                imprimir() {
-                    const hojas = this.$refs.hojas.cloneNode(true);
-                    hojas.style.zoom = '';
-                    const css = document.getElementById('cn-estilo-hoja').textContent;
-                    const marco = document.createElement('iframe');
-                    marco.setAttribute('aria-hidden', 'true');
-                    marco.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
-                    document.body.appendChild(marco);
-                    const doc = marco.contentDocument;
-                    doc.open();
-                    doc.write('<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title></title><style>' + css + '</style></head><body></body></html>');
-                    doc.close();
-                    doc.title = this.nombreArchivo;
-                    doc.body.appendChild(doc.importNode(hojas, true));
-                    const quitar = () => setTimeout(() => marco.remove(), 500);
-                    marco.contentWindow.addEventListener('afterprint', quitar);
-                    const imagenes = [...doc.images].map((img) => img.complete ? null : new Promise((ok) => { img.onload = img.onerror = ok; }));
-                    Promise.all(imagenes).then(() => {
-                        rellenarHojas(doc); // medido en el propio marco: lo impreso llena la hoja exacta
-                        marco.contentWindow.focus();
-                        marco.contentWindow.print();
-                    });
                 },
             };
         };
@@ -444,17 +433,17 @@
             </a>
             <div class="cn-acciones">
                 <span class="cn-error" role="alert" x-show="errorPdf" x-text="errorPdf"></span>
-                <button type="button" class="btn btn-outline-primary" x-on:click="descargarPdf()" x-bind:disabled="generandoPdf" x-bind:aria-busy="generandoPdf">
+                <button type="button" class="btn btn-outline-primary" x-on:click="descargarPdf()" x-bind:disabled="generandoPdf || imprimiendo" x-bind:aria-busy="generandoPdf">
                     <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v11m0 0l-4-4m4 4l4-4"/>
                     </svg>
                     <span x-text="generandoPdf ? 'Generando PDF…' : 'Descargar PDF'">Descargar PDF</span>
                 </button>
-                <button type="button" class="btn btn-primary" x-on:click="imprimir()">
+                <button type="button" class="btn btn-primary" x-on:click="imprimir()" x-bind:disabled="generandoPdf || imprimiendo" x-bind:aria-busy="imprimiendo">
                     <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
                     </svg>
-                    Imprimir
+                    <span x-text="imprimiendo ? 'Preparando…' : 'Imprimir'">Imprimir</span>
                 </button>
             </div>
         </div>
