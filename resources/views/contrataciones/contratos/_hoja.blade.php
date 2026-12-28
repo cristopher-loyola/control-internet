@@ -80,7 +80,8 @@
                     <td>Del 01 al 07 de cada mes. Corte de servicio el 08 del mes en curso. Cargo por reconexión $50.00</td>
                 </tr>
                 <tr>
-                    <td class="b c"><span x-text="paquete.descarga"></span> Mb de descarga<br><br><span x-text="paquete.subida"></span> Mb de subida</td>
+                    {{-- Megas y tecnología van sin línea entre ellas: el borde es compartido, se quita en las dos celdas --}}
+                    <td class="b c" style="border-bottom:0"><span x-text="paquete.descarga"></span> Mb de descarga<br><br><span x-text="paquete.subida"></span> Mb de subida</td>
                     <td class="b">{{ $comodato ? 'Total, Mensualidad' : 'Total Mensualidad' }}</td>
                     <td class="b" x-text="@js($comodato ? '$ ' : '$') + paquete.cuota + ' M.N'"></td>
                     @if ($contrato['plazo_forzoso'])
@@ -91,7 +92,7 @@
                     @endif
                 </tr>
                 <tr>
-                    <td class="b c" x-text="red.tecnologia"></td>
+                    <td class="b c" style="border-top:0" x-text="red.tecnologia"></td>
                     <td class="b">Aplica Tarifa por Reconexión:<br><span class="ch-sino">SI <span class="caja si"></span> NO <span class="caja"></span></span></td>
                     <td class="b">{{ $contrato['reconexion'] }} M.N</td>
                     @if ($contrato['plazo_forzoso'])
