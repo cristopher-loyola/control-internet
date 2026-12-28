@@ -32,7 +32,7 @@
         #contr-contrato fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
         #contr-contrato legend { float: none; width: auto; margin: 0 0 .5rem; padding: 0; font-size: .75rem; font-weight: 500; color: #6b7280; letter-spacing: .02em; }
         #contr-contrato .cn-campos { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .625rem .5rem; }
-        #contr-contrato .cn-campo { grid-column: span 6; display: grid; gap: .25rem; align-content: start; min-width: 0; }
+        #contr-contrato .cn-campo { grid-column: span 6; display: grid; grid-template-columns: minmax(0, 1fr); gap: .25rem; align-content: start; min-width: 0; }
         #contr-contrato .cn-campo.m { grid-column: span 3; }
         #contr-contrato .cn-campo.s { grid-column: span 2; }
         #contr-contrato .cn-campo label, #contr-contrato .cn-etiqueta { margin: 0; font-size: .8125rem; font-weight: 500; color: #151615; }
@@ -46,7 +46,7 @@
         #contr-contrato .cn-check input { width: 1.125rem; height: 1.125rem; margin: 0; border-color: #9ca3af; border-radius: .25rem; color: #151615; cursor: pointer; }
         #contr-contrato .cn-check input:focus { box-shadow: none; }
         #contr-contrato .cn-check input:focus-visible { outline: 2px solid #151615; outline-offset: 2px; }
-        #contr-contrato .cn-campo .cn-check { min-height: 1.75rem; font-size: .8125rem; font-weight: 400; }
+        #contr-contrato .cn-campo .cn-check { min-height: 1.75rem; font-size: .8125rem; font-weight: 400; white-space: nowrap; }
         #contr-contrato .cn-campo input[readonly]:not([type=radio]):not([type=checkbox]) { background-color: #F3F3F3; color: #6b7280; }
         #contr-contrato .cn-campo input::placeholder { color: #9ca3af; }
         #contr-contrato .cn-segmento { display: inline-grid; grid-template-columns: 1fr 1fr; padding: .1875rem; border-radius: .5rem; background: #F3F3F3; }
@@ -202,7 +202,7 @@
             // Cada hoja llena la carta completa, sin hueco abajo: busca el --extra (px que crecen filas y espacios)
             // con el que el contenido toca el margen inferior. Se mide en la vista previa y otra vez en el marco de impresión.
             // Campos cuyo dato sale en la hoja con otro nombre (getter); los demás salen como f.<campo>
-            const EN_HOJA = { dom_instalacion: 'domicilioInstalacion', mismo_domicilio: 'domicilioInstalacion', precio: 'precioTexto', whatsapp_igual: 'f.whatsapp' };
+            const EN_HOJA = { dom_instalacion: 'domicilioInstalacion', mismo_domicilio: 'domicilioInstalacion', precio: 'precioTexto', whatsapp_igual: 'f.whatsapp', correo_igual: 'f.correo' };
             const ALTO_HOJA = 1054, MARGEN_ABAJO = 36;
             const rellenarHojas = (raiz) => {
                 raiz.querySelectorAll('.ch-pagina').forEach((hoja) => {
@@ -247,6 +247,9 @@
                     // "También es WhatsApp": el WhatsApp es el mismo número del teléfono
                     this.$watch('f.telefono', (numero) => { if (this.f.whatsapp_igual) this.f.whatsapp = numero; });
                     this.$watch('f.whatsapp_igual', (igual) => { this.f.whatsapp = igual ? this.f.telefono : ''; });
+                    // "También es correo electrónico": en CORREO ELECTRÓNICO AUTORIZADO va el mismo número del teléfono
+                    this.$watch('f.telefono', (numero) => { if (this.f.correo_igual) this.f.correo = numero; });
+                    this.$watch('f.correo_igual', (igual) => { this.f.correo = igual ? this.f.telefono : ''; });
 
                     // Rellenar otra vez cuando cambia lo capturado (puede partir renglones)
                     let cuadro = 0;
@@ -590,6 +593,7 @@
                             </div>
                             <div class="cn-campo a3"><label for="cn-telefono">Teléfono</label><input id="cn-telefono" type="tel" x-model="f.telefono">
                                 <label class="cn-check"><input type="checkbox" x-model="f.whatsapp_igual"> También es WhatsApp</label>
+                                <label class="cn-check"><input type="checkbox" x-model="f.correo_igual"> También es correo electrónico</label>
                             </div>
                             <div class="cn-campo m a3"><label for="cn-whatsapp">WhatsApp</label><input id="cn-whatsapp" type="tel" x-model="f.whatsapp" x-bind:readonly="f.whatsapp_igual"></div>
                             <div class="cn-campo m a3"><label for="cn-rfc">RFC</label><input id="cn-rfc" type="text" x-model="f.rfc" autocapitalize="characters"></div>
@@ -667,7 +671,7 @@
                     <fieldset>
                         <legend>Envío por correo</legend>
                         <div class="cn-campos">
-                            <div class="cn-campo a8"><label for="cn-correo">Correo electrónico</label><input id="cn-correo" type="email" inputmode="email" autocapitalize="off" spellcheck="false" x-model="f.correo"></div>
+                            <div class="cn-campo a8"><label for="cn-correo">Correo electrónico</label><input id="cn-correo" type="email" inputmode="email" autocapitalize="off" spellcheck="false" x-model="f.correo" x-bind:readonly="f.correo_igual"></div>
                         </div>
                     </fieldset>
                 </div>

@@ -377,6 +377,24 @@ class ContratacionesContratosTest extends TestCase
         }
     }
 
+    public function test_casilla_tambien_es_correo_electronico_en_telefono(): void
+    {
+        foreach (array_keys(config('contratos.tipos')) as $tipo) {
+            $this->actingAs($this->contrataciones())
+                ->get(route('contrataciones.contratos.crear', $tipo))
+                ->assertOk()
+                ->assertSeeInOrder([
+                    '<input type="checkbox" x-model="f.whatsapp_igual"> También es WhatsApp',
+                    '<input type="checkbox" x-model="f.correo_igual"> También es correo electrónico',
+                    'x-model="f.correo" x-bind:readonly="f.correo_igual">',
+                ], false)
+                // Marcada: el correo copia el teléfono y lo sigue; desmarcada: se vacía para escribirlo
+                ->assertSee("this.\$watch('f.telefono', (numero) => { if (this.f.correo_igual) this.f.correo = numero; });", false)
+                ->assertSee("this.f.correo = igual ? this.f.telefono : '';", false)
+                ->assertViewHas('datos', fn (array $d) => $d['correo_igual'] === false && $d['correo'] === '');
+        }
+    }
+
     public function test_el_formulario_empieza_vacio_para_un_cliente_nuevo(): void
     {
         // Los contratos son para clientes que aún no están dados de alta: no se cargan datos de la base

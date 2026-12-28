@@ -42,7 +42,7 @@ class ContratosController extends Controller
             'nombre' => '', 'paterno' => '', 'materno' => '',
             'calle' => '', 'ext' => '', 'int' => '', 'colonia' => '',
             'municipio' => $municipio, 'estado' => 'Gto.', 'cp' => $municipios[$municipio],
-            'telefono' => '', 'tipo_tel' => 'movil', 'whatsapp' => '', 'whatsapp_igual' => false, 'rfc' => '', 'correo' => '',
+            'telefono' => '', 'tipo_tel' => 'movil', 'whatsapp' => '', 'whatsapp_igual' => false, 'rfc' => '', 'correo' => '', 'correo_igual' => false,
             'paquete' => $contrato['paquete'],
             'marca' => $red['marca'], 'modelo' => $red['modelos'][0], 'serie' => $contrato['serie'] ?? '', 'equipos' => $contrato['numero_equipos'],
             'precio' => (string) ($contrato['costo_instalacion'] ?? ''),
