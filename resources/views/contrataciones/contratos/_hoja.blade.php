@@ -154,7 +154,7 @@
                 <tr><td colspan="2" class="banda">MÉTODO DE PAGO</td></tr>
                 <tr>
                     <td rowspan="2" class="b ch-opciones">
-                        <span class="caja"></span> Efectivo:<br>
+                        <span class="caja si"></span> Efectivo:<br>
                         <span class="caja"></span> Domiciliado con Tarjeta:<br>
                         <span class="caja"></span> Transferencia Bancaria<br>
                         <span class="caja"></span> Depósito a cuenta Bancaria

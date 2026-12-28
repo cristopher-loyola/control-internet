@@ -173,7 +173,7 @@ class ContratacionesContratosTest extends TestCase
                 ->assertSee('<span x-text="f.paquete"></span>', false)
                 ->assertSee('<span x-text="paquete.folio"></span>', false)
                 ->assertSee('<span x-text="paquete.descarga"></span> Mb de descarga', false)
-                ->assertSee('<td class="b c" x-text="red.tecnologia"></td>', false)
+                ->assertSee('<td class="b c" style="border-top:0" x-text="red.tecnologia"></td>', false)
                 ->assertDontSee('FO30')
                 ->assertViewHas('datos', fn (array $d) => $d['paquete'] === $paquete && $d['marca'] === $marca && $d['modelo'] === $modelo);
         }
@@ -246,7 +246,12 @@ class ContratacionesContratosTest extends TestCase
                 ->assertSee("Contrato de Adhesión</td><td class=\"b\">SI $marcada NO $vacia", false)
                 // No autoriza ceder su información; sí acepta llamadas de promociones
                 ->assertSee("SI $vacia NO $marcada autoriza que su información", false)
-                ->assertSee("acepta SI $marcada NO $vacia recibir llamadas", false);
+                ->assertSee("acepta SI $marcada NO $vacia recibir llamadas", false)
+                // Método de pago: Efectivo siempre marcado; los demás a mano
+                ->assertSee("$marcada Efectivo:<br>", false)
+                ->assertSee("$vacia Domiciliado con Tarjeta:<br>", false)
+                ->assertSee("$vacia Transferencia Bancaria<br>", false)
+                ->assertSee("$vacia Depósito a cuenta Bancaria", false);
         }
     }
 
