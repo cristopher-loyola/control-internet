@@ -1474,7 +1474,7 @@ thead th{ background:#2e7d32; color:#fff; }
 
         $mesActual = now()->format('Y-m');
         $diaDelMes = now()->day;
-        $mesAnterior = now()->subMonth()->format('Y-m');
+        $mesAnterior = now()->subMonthNoOverflow()->format('Y-m');
 
         $usuarios = Usuario::with('cortador')
             ->when($q !== '', function ($query) use ($q) {

@@ -270,7 +270,7 @@ class CortesController extends Controller
 
         $mesActual = now()->format('Y-m');
         $diaDelMes = now()->day;
-        $mesAnterior = now()->subMonth()->format('Y-m');
+        $mesAnterior = now()->subMonthNoOverflow()->format('Y-m');
 
         $usuarios = Usuario::with('cortador')
             ->when($q !== '', function ($query) use ($q) {
