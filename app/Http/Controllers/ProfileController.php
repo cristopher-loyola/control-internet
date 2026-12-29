@@ -18,7 +18,7 @@ class ProfileController extends Controller
     public function edit(Request $request): View
     {
         $user = $request->user();
-        $view = in_array($user->role, ['rosalito', 'pozo_hondo', 'chivato', 'mesas']) 
+        $view = in_array($user->role, ['rosalito', 'pozo_hondo', 'chivato', 'mesas', 'matancillas']) 
             ? 'profile.edit-sidebar' 
             : 'profile.edit';
         

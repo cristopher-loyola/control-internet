@@ -120,10 +120,11 @@
                 <x-rosalito-payments-card />
             </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
                 <x-perfil-chivato-payments-card />
                 <x-pozo-hondo-payments-card />
                 <x-mesas-payments-card />
+                <x-matancillas-payments-card />
             </div>
 
             {{-- Cancelaciones - Total sin filtro de período --}}

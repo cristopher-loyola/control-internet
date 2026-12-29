@@ -21,6 +21,7 @@ Route::get('/dashboard', function () {
         'rosalito' => redirect()->route('rosalito.index'),
         'pozo_hondo' => redirect()->route('pozo_hondo.index'),
         'mesas' => redirect()->route('mesas.index'),
+        'matancillas' => redirect()->route('matancillas.index'),
         'chivato' => redirect()->route('chivato.index'),
         default => abort(404),
     };
@@ -40,4 +41,5 @@ require __DIR__.'/contrataciones.php';
 require __DIR__.'/rosalito.php';
 require __DIR__.'/pozo_hondo.php';
 require __DIR__.'/mesas.php';
+require __DIR__.'/matancillas.php';
 require __DIR__.'/chivato.php';

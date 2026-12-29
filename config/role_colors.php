@@ -12,6 +12,7 @@ return [
         'rosalito' => 'bg-black',
         'pozo_hondo' => 'bg-black',
         'mesas' => 'bg-black',
+        'matancillas' => 'bg-black',
         'chivato' => 'bg-black',
     ],
     'header' => [
@@ -22,6 +23,7 @@ return [
         'rosalito' => 'bg-black text-white',
         'pozo_hondo' => 'bg-black text-white',
         'mesas' => 'bg-black text-white',
+        'matancillas' => 'bg-black text-white',
         'chivato' => 'bg-black text-white',
     ],
 ];

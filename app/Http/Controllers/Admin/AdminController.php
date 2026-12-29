@@ -30,6 +30,7 @@ class AdminController extends Controller
         'rosalito',
         'pozo_hondo',
         'mesas',
+        'matancillas',
         'chivato',
     ];
 

@@ -38,6 +38,7 @@ class AuthenticatedSessionController extends Controller
             'rosalito' => route('rosalito.index', absolute: false),
             'pozo_hondo' => route('pozo_hondo.index', absolute: false),
             'mesas' => route('mesas.index', absolute: false),
+            'matancillas' => route('matancillas.index', absolute: false),
             'chivato' => route('chivato.index', absolute: false),
             default => route('dashboard', absolute: false),
         };

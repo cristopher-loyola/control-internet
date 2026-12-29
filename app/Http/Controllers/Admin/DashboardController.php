@@ -578,7 +578,7 @@ class DashboardController extends Controller
                 ->whereNull('deleted_at')
                 ->whereBetween(DB::raw(Factura::FECHA_REPORTE_SQL), [$range['from'], $range['to']])
                 ->whereHas('cajero', function ($q) {
-                    $q->whereNotIn('role', ['pozo_hondo', 'rosalito', 'chivato', 'mesas']);
+                    $q->whereNotIn('role', ['pozo_hondo', 'rosalito', 'chivato', 'mesas', 'matancillas']);
                 })
                 ->select(['total', 'payload', 'created_at'])
                 ->get();
@@ -867,6 +867,14 @@ class DashboardController extends Controller
         return $this->paymentsHistory($request, 'mesas');
     }
 
+    /**
+     * Historial de pagos de Matancillas
+     */
+    public function matancillasPaymentsHistory(Request $request)
+    {
+        return $this->paymentsHistory($request, 'matancillas');
+    }
+
     private function cortesPorZona(string $zona, string $titulo)
     {
         $cortesActivos = CorteCaja::with(['user:id,name', 'facturas:id,corte_caja_id,total,payload'])
@@ -916,9 +924,14 @@ class DashboardController extends Controller
         return $this->cortesPorZona('mesas', 'Mesas');
     }
 
+    public function matancillasCortes()
+    {
+        return $this->cortesPorZona('matancillas', 'Matancillas');
+    }
+
     public function detalleTicketCorte(int $id)
     {
-        $zonas = ['rosalito' => 'Rosalito', 'chivato' => 'Chivato', 'pozo_hondo' => 'Pozo Hondo', 'mesas' => 'Mesas'];
+        $zonas = ['rosalito' => 'Rosalito', 'chivato' => 'Chivato', 'pozo_hondo' => 'Pozo Hondo', 'mesas' => 'Mesas', 'matancillas' => 'Matancillas'];
         $corte = CorteCaja::with('user:id,name')
             ->whereIn('zona', array_keys($zonas))
             ->findOrFail($id);
@@ -957,7 +970,7 @@ class DashboardController extends Controller
         $ventas = Factura::whereNull('deleted_at')
             ->whereBetween(DB::raw(Factura::FECHA_REPORTE_SQL), [$from, $to])
             ->whereHas('cajero', function ($q) {
-                $q->whereNotIn('role', ['pozo_hondo', 'rosalito', 'chivato', 'mesas']);
+                $q->whereNotIn('role', ['pozo_hondo', 'rosalito', 'chivato', 'mesas', 'matancillas']);
             })
             ->orderBy('created_at')
             ->get();
@@ -1273,7 +1286,7 @@ class DashboardController extends Controller
         $ventas = Factura::whereNull('deleted_at')
             ->whereBetween(DB::raw(Factura::FECHA_REPORTE_SQL), [$range['from'], $range['to']])
             ->whereHas('cajero', function ($q) {
-                $q->whereNotIn('role', ['pozo_hondo', 'rosalito', 'chivato', 'mesas']);
+                $q->whereNotIn('role', ['pozo_hondo', 'rosalito', 'chivato', 'mesas', 'matancillas']);
             })
             ->get()
             ->sortBy('numero_servicio', SORT_NUMERIC);
@@ -1285,6 +1298,7 @@ class DashboardController extends Controller
             'pozo_hondo' => ['nombre' => 'POZO HONDO',  'color' => '#7c3aed'],
             'chivato'    => ['nombre' => 'CHIVATO',     'color' => '#ea580c'],
             'mesas'      => ['nombre' => 'MESAS',       'color' => '#0d9488'],
+            'matancillas' => ['nombre' => 'MATANCILLAS', 'color' => '#db2777'],
         ];
         $cortesZona = $period === 'month'
             ? CorteCaja::with('facturas')
@@ -1716,7 +1730,7 @@ class DashboardController extends Controller
         $ventas = Factura::whereNull('deleted_at')
             ->whereBetween(DB::raw(Factura::FECHA_REPORTE_SQL), [$range['from'], $range['to']])
             ->whereHas('cajero', function ($q) {
-                $q->whereNotIn('role', ['pozo_hondo', 'rosalito', 'chivato', 'mesas']);
+                $q->whereNotIn('role', ['pozo_hondo', 'rosalito', 'chivato', 'mesas', 'matancillas']);
             })
             ->get(['created_at', 'total']);
         $buckets = [];

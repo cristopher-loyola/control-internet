@@ -11,6 +11,7 @@
         'rosalito' => route('rosalito.index'),
         'pozo_hondo' => route('pozo_hondo.index'),
         'mesas' => route('mesas.index'),
+        'matancillas' => route('matancillas.index'),
         'chivato' => route('chivato.index'),
         default => url('/'),
     };
@@ -75,7 +76,8 @@
                    !request()->routeIs('admin.pagos.rosalito.history') &&
                    !request()->routeIs('admin.pagos.chivato.history') &&
                    !request()->routeIs('admin.pagos.pozo-hondo.history') &&
-                   !request()->routeIs('admin.pagos.mesas.history');
+                   !request()->routeIs('admin.pagos.mesas.history') &&
+                   !request()->routeIs('admin.pagos.matancillas.history');
     $recibosActive = request()->routeIs('pagos.recibos*');
     $cortePagosActive = request()->routeIs('pagos.corte') || request()->routeIs('pagos.corte.*');
     $cortesPagosActive = request()->routeIs('pagos.cortes*');
@@ -148,7 +150,7 @@
                         <img src="{{ asset('images/Clogo4.png') }}" class="block h-9 w-auto object-contain" alt="Control Internet Logo" />
                     @elseif ($role === 'contrataciones')
                         <img src="{{ asset('images/Clogo3.png') }}" class="block h-9 w-auto object-contain" alt="Control Internet Logo" />
-                    @elseif (in_array($role, ['rosalito', 'pozo_hondo', 'chivato', 'mesas'], true))
+                    @elseif (in_array($role, ['rosalito', 'pozo_hondo', 'chivato', 'mesas', 'matancillas'], true))
                         <img src="{{ asset('images/Clogo.png') }}" class="block h-9 w-auto object-contain" alt="Control Internet Logo" />
                     @else
                         <x-application-logo class="block h-9 w-auto fill-current text-gray-800 dark:text-gray-200" />

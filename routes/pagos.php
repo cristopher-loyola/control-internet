@@ -71,6 +71,7 @@ Route::middleware(['auth', 'role:pagos'])
         Route::get('/chivato', [DashboardController::class, 'chivatoPaymentsHistory'])->name('chivato.history');
         Route::get('/pozo-hondo', [DashboardController::class, 'pozoHondoPaymentsHistory'])->name('pozo-hondo.history');
         Route::get('/mesas', [DashboardController::class, 'mesasPaymentsHistory'])->name('mesas.history');
+        Route::get('/matancillas', [DashboardController::class, 'matancillasPaymentsHistory'])->name('matancillas.history');
 
         // Configuración de pago anticipado (consumido por la UI de pagos)
         Route::get('/prepay-settings', [PagosController::class, 'prepaySettings'])->name('prepay.settings');

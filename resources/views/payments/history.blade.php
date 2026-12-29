@@ -30,6 +30,7 @@
                                     'rosalito' => 'pagos.rosalito.cortes',
                                     'chivato' => 'pagos.chivato.cortes',
                                     'mesas' => 'pagos.mesas.cortes',
+                                    'matancillas' => 'pagos.matancillas.cortes',
                                     default => 'pagos.pozo-hondo.cortes',
                                 };
                             @endphp

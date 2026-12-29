@@ -114,7 +114,7 @@
             <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg p-6">
                 <h3 class="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-1">Número destinatario (Soporte Técnico)</h3>
                 <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">
-                    A este número se le avisa "Activar &lt;número de servicio&gt;" cuando un cliente que debía estar cortado por adeudo paga en Chivato, Pozo Hondo o Rosalito.
+                    A este número se le avisa "Activar &lt;número de servicio&gt;" cuando un cliente que debía estar cortado por adeudo paga en Chivato, Pozo Hondo, Rosalito, Mesas o Matancillas.
                 </p>
 
                 <div class="flex gap-2 max-w-md">
