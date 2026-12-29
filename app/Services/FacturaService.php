@@ -115,7 +115,7 @@ class FacturaService
 
         // Si aún no hay periodo y no es adeudo manual, usamos el default (mes actual o siguiente)
         if (!$periodo && !$esAdeudoManual) {
-            $periodo = $mesSiguiente ? now()->addMonth()->format('Y-m') : now()->format('Y-m');
+            $periodo = $mesSiguiente ? now()->addMonthNoOverflow()->format('Y-m') : now()->format('Y-m');
         }
 
         return [
@@ -626,7 +626,7 @@ class FacturaService
             'estado_id' => 2,
             'adeudo_monto' => 0,
             'adeudo_descripcion' => null,
-            'proximo_pago' => now()->addMonth()->format('Y-m'),
+            'proximo_pago' => now()->addMonthNoOverflow()->format('Y-m'),
         ]);
 
         $this->logAuditoria('usuario_cancelacion_servicio', 'usuarios', $usuario->id, $prev, [
@@ -634,7 +634,7 @@ class FacturaService
             'estado_id' => 2,
             'adeudo_monto' => 0,
             'adeudo_descripcion' => null,
-            'proximo_pago' => now()->addMonth()->format('Y-m'),
+            'proximo_pago' => now()->addMonthNoOverflow()->format('Y-m'),
         ]);
     }
 
@@ -807,7 +807,7 @@ class FacturaService
                     $disponibleParaAdeudoViejo = max(0.0, $totalPagado - $cargoPeriodoActual);
 
                     if ($disponibleParaAdeudoViejo > 0) {
-                        $siguientePeriodo = $hoy->copy()->addMonth()->format('Y-m');
+                        $siguientePeriodo = $hoy->copy()->addMonthNoOverflow()->format('Y-m');
                         if (empty($usuario->proximo_pago) || strcmp($siguientePeriodo, (string) $usuario->proximo_pago) > 0) {
                             $usuario->proximo_pago = $siguientePeriodo;
                         }

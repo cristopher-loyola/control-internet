@@ -1186,7 +1186,7 @@ class AdminController extends Controller
         if ($request->filled('primer_pago')) {
             $primerPagoPeriodo = $request->filled('primer_pago_periodo')
                 ? $request->input('primer_pago_periodo')
-                : now()->addMonth()->format('Y-m');
+                : now()->addMonthNoOverflow()->format('Y-m');
             $primerPagoInicio = \Illuminate\Support\Carbon::createFromFormat('Y-m-d', $primerPagoPeriodo.'-01');
         }
 
@@ -2024,10 +2024,10 @@ class AdminController extends Controller
 
                             if ($tp == 0 && $t > 0) {
                                 // Cubierto este mes: pagó por transferencia, baja temporal $0, etc.
-                                $updateData['proximo_pago'] = now()->addMonth()->format('Y-m');
+                                $updateData['proximo_pago'] = now()->addMonthNoOverflow()->format('Y-m');
                             } elseif ($tp > 0 && $tp < $t) {
                                 // Tarifa reducida este mes (baja temporal, convenio, descuento).
-                                $updateData['proximo_pago'] = now()->addMonth()->format('Y-m');
+                                $updateData['proximo_pago'] = now()->addMonthNoOverflow()->format('Y-m');
                                 $updateData['proximo_pago_monto'] = $tp;
                                 // Guardar el monto reducido como adeudo manual para que el cobrador lo vea.
                                 $updateData['adeudo_monto'] = $tp;

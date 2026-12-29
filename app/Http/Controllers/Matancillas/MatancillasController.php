@@ -408,7 +408,7 @@ class MatancillasController extends Controller
             $periodoOverride = isset($payloadInput['periodo_override']) && preg_match('/^\d{4}-\d{2}$/', $payloadInput['periodo_override'])
                 ? $payloadInput['periodo_override'] : null;
             $periodo = $periodoOverride
-                ?? (!empty($payloadInput['mes_siguiente']) ? now()->addMonth()->format('Y-m') : now()->format('Y-m'));
+                ?? (!empty($payloadInput['mes_siguiente']) ? now()->addMonthNoOverflow()->format('Y-m') : now()->format('Y-m'));
             $numero = $request->input('numero_servicio');
             $usuarioId = $request->input('usuario_id');
             $user = $request->user();

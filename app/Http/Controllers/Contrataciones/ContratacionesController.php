@@ -169,8 +169,8 @@ class ContratacionesController extends Controller
             'megas' => $megasAsignados ?? $request->megas ?? null,
             'tarifa' => $request->tarifa ?? null,
             'primer_pago' => $request->primer_pago ?? null,
-            'primer_pago_vencimiento' => $request->primer_pago ? now()->addMonth()->startOfMonth()->addDays(6)->format('Y-m-d') : null,
-            'fecha_contratacion' => $request->primer_pago ? now()->addMonth()->startOfMonth()->format('Y-m-d') : null,
+            'primer_pago_vencimiento' => $request->primer_pago ? now()->addMonthNoOverflow()->startOfMonth()->addDays(6)->format('Y-m-d') : null,
+            'fecha_contratacion' => $request->primer_pago ? now()->addMonthNoOverflow()->startOfMonth()->format('Y-m-d') : null,
         ]);
 
         HistorialUsuario::create([
